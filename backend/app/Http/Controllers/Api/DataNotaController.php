@@ -135,9 +135,13 @@ class DataNotaController extends Controller
             $metodePelunasan = $pembayaranPelunasan ? strtoupper($pembayaranPelunasan->metode_bayar) : ($booking->metode_bayar_pelunasan ? strtoupper($booking->metode_bayar_pelunasan) : null);
 
             $items = $booking->details->map(function ($d) {
+                $unitStr = $d->nama_unit ?: ($d->unit ? $d->unit->nama_unit : '');
+                $pName = $d->produk ? $d->produk->nama_produk : 'Item Busana';
                 return [
                     'id_produk' => $d->id_produk,
-                    'nama_produk' => $d->produk ? $d->produk->nama_produk : 'Item Busana',
+                    'id_unit' => $d->id_unit,
+                    'nama_unit' => $unitStr,
+                    'nama_produk' => $unitStr ? "{$pName} ({$unitStr})" : $pName,
                     'jumlah' => $d->jumlah,
                     'harga_satuan' => (float)$d->harga_satuan,
                     'harga_formatted' => number_format($d->harga_satuan, 0, ',', '.'),

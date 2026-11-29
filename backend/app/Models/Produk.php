@@ -78,4 +78,29 @@ class Produk extends Model
     {
         return $this->hasMany(DetailBooking::class, 'id_produk', 'id_produk');
     }
+
+    public function units()
+    {
+        return $this->hasMany(UnitProduk::class, 'id_produk', 'id_produk')->orderBy('nomor_unit');
+    }
+
+    /**
+     * Hitung dan sinkronkan total stok dan stok siap dari unit yang ada
+     */
+    public function syncStokFromUnits(): void
+    {
+        $units = $this->units()->get();
+        $total = $units->where('status', '!=', 'hilang')->count();
+        $siap = $units->where('status', 'tersedia')->count();
+        $disewa = $units->whereIn('status', ['disewa', 'dibooking'])->count();
+        $rusak = $units->where('status', 'rusak')->count();
+
+        $this->update([
+            'stok_total' => $total,
+            'stok_siap' => $siap,
+            'stok_disewa' => $disewa,
+            'stok_rusak' => $rusak,
+            'status' => $siap > 0 ? 'tersedia' : 'habis',
+        ]);
+    }
 }

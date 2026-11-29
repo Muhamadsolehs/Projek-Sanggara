@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Produk;
+use App\Models\UnitProduk;
 use App\Models\Kategori;
 use App\Models\Pelanggan;
 use App\Models\Booking;
@@ -20,7 +21,8 @@ class KasirController extends Controller
     public function getProduk(Request $request)
     {
         try {
-            $query = Produk::with('kategori')->where('status', 'tersedia')
+            $query = Produk::with(['kategori', 'units'])
+                ->where('status', '!=', 'maintenance')
                 ->orderByRaw('COALESCE(updated_at, created_at) DESC')
                 ->orderByDesc('id_produk');
 
@@ -34,6 +36,11 @@ class KasirController extends Controller
             }
 
             $produk = $query->get()->map(function ($p) {
+                $availableUnits = $p->units->where('status', 'tersedia')->values();
+                $allUnits = $p->units->values();
+                $stokSiap = $availableUnits->count();
+                $stokTotal = $allUnits->where('status', '!=', 'hilang')->count();
+
                 return [
                     'id_produk' => $p->id_produk,
                     'kode_produk' => $p->kode_produk,
@@ -42,10 +49,33 @@ class KasirController extends Controller
                     'kualitas' => $p->kualitas,
                     'harga_sewa' => (float)$p->harga_sewa,
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
-                    'stok_siap' => $p->stok_siap,
+                    'stok_total' => $stokTotal,
+                    'stok_siap' => $stokSiap,
                     'foto_url' => $p->foto_url,
                     'foto_produk' => $p->foto_produk,
-                    'status' => $p->status,
+                    'status' => $stokSiap > 0 ? 'tersedia' : 'habis',
+                    'units' => $allUnits->map(function ($u) {
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => $u->status,
+                        ];
+                    }),
+                    'available_units' => $availableUnits->map(function ($u) {
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => $u->status,
+                        ];
+                    }),
                 ];
             });
 
@@ -91,19 +121,40 @@ class KasirController extends Controller
             $tglAmbil = (clone $cPakai)->subDay()->toDateString();
             $tglKembali = (clone $cPakai)->addDay()->toDateString();
 
-            // Hitung subtotal produk
+            // Hitung subtotal produk & validasi ketersediaan unit
             $subtotal = 0;
             $itemsData = [];
 
             foreach ($request->items as $item) {
-                $produk = Produk::findOrFail($item['id_produk']);
-                if ($produk->status !== 'tersedia' || $produk->stok_siap < 1) {
-                    throw new \Exception("Item '{$produk->nama_produk}' sedang tidak tersedia / sedang disewa.");
+                $produk = Produk::with('units')->findOrFail($item['id_produk']);
+
+                // Cari unit yang dipilih atau unit pertama yang tersedia
+                $unit = null;
+                if (!empty($item['id_unit'])) {
+                    $unit = UnitProduk::where('id_produk', $produk->id_produk)
+                        ->where('id_unit', $item['id_unit'])
+                        ->first();
+                    if (!$unit || $unit->status !== 'tersedia') {
+                        throw new \Exception("Unit '" . ($unit ? $unit->nama_unit : 'Pilihan') . "' untuk item '{$produk->nama_produk}' sedang tidak tersedia / sudah dibooking.");
+                    }
+                } else {
+                    $unit = UnitProduk::where('id_produk', $produk->id_produk)
+                        ->where('status', 'tersedia')
+                        ->first();
+                    if (!$unit) {
+                        throw new \Exception("Item '{$produk->nama_produk}' tidak memiliki unit yang tersedia saat ini.");
+                    }
                 }
+
+                // Kunci unit menjadi disewa
+                $unit->status = 'disewa';
+                $unit->save();
+
                 $itemSubtotal = $produk->harga_sewa;
                 $subtotal += $itemSubtotal;
                 $itemsData[] = [
                     'produk' => $produk,
+                    'unit' => $unit,
                     'jumlah' => 1,
                     'harga_satuan' => $produk->harga_sewa,
                     'subtotal' => $itemSubtotal,
@@ -159,15 +210,22 @@ class KasirController extends Controller
                 'status_sewa' => 'booking',
             ]);
 
-            // Insert detail booking (Trigger MySQL otomatis mengurangi stok_siap & menambah stok_disewa)
+            // Insert detail booking dan sinkronkan stok produk dari unit
             foreach ($itemsData as $it) {
                 DetailBooking::create([
                     'id_booking' => $booking->id_booking,
                     'id_produk' => $it['produk']->id_produk,
+                    'id_unit' => $it['unit']->id_unit,
+                    'nomor_unit' => $it['unit']->nomor_unit,
+                    'nama_unit' => $it['unit']->nama_unit,
                     'jumlah' => $it['jumlah'],
                     'harga_satuan' => $it['harga_satuan'],
                     'subtotal' => $it['subtotal'],
+                    'kondisi_ambil' => $it['unit']->kondisi ?: 'Baik',
                 ]);
+
+                // Sinkronkan stok total & stok siap produk
+                $it['produk']->syncStokFromUnits();
             }
 
             // Insert pembayaran

@@ -37,6 +37,8 @@ class Booking extends Model
         'status_sewa',
         'denda_keterlambatan',
         'denda_kerusakan',
+        'denda_kehilangan',
+        'keterangan_denda',
         'catatan',
     ];
 
@@ -55,6 +57,7 @@ class Booking extends Model
             'sisa_tagihan' => 'float',
             'denda_keterlambatan' => 'float',
             'denda_kerusakan' => 'float',
+            'denda_kehilangan' => 'float',
             'total_denda' => 'float',
         ];
     }

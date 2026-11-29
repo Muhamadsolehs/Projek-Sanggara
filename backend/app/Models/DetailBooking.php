@@ -15,6 +15,9 @@ class DetailBooking extends Model
     protected $fillable = [
         'id_booking',
         'id_produk',
+        'id_unit',
+        'nomor_unit',
+        'nama_unit',
         'jumlah',
         'harga_satuan',
         'subtotal',
@@ -39,5 +42,10 @@ class DetailBooking extends Model
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'id_produk', 'id_produk');
+    }
+
+    public function unit()
+    {
+        return $this->belongsTo(UnitProduk::class, 'id_unit', 'id_unit');
     }
 }

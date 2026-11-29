@@ -134,6 +134,66 @@ const SanggaraAPI = {
     return result;
   },
 
+  async kembalikanBooking(id, data) {
+    const res = await fetch(`${this.baseUrl}/booking/${id}/kembali`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Gagal memproses pengembalian barang');
+    return result;
+  },
+
+  async getProdukUnits(id) {
+    const res = await fetch(`${this.baseUrl}/produk/${id}/units`, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('Gagal memuat data unit');
+    return await res.json();
+  },
+
+  async tambahProdukUnit(id, data) {
+    const res = await fetch(`${this.baseUrl}/produk/${id}/units`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Gagal menambahkan unit');
+    return result;
+  },
+
+  async updateProdukUnit(unitId, data) {
+    const res = await fetch(`${this.baseUrl}/units/${unitId}`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Gagal memperbarui unit');
+    return result;
+  },
+
+  async deleteProdukUnit(unitId) {
+    const res = await fetch(`${this.baseUrl}/units/${unitId}`, {
+      method: 'DELETE',
+      headers: { 'Accept': 'application/json' }
+    });
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.message || 'Gagal menghapus unit');
+    return result;
+  },
+
   async deleteBooking(id) {
     const res = await fetch(`${this.baseUrl}/booking/${id}`, {
       method: 'DELETE',

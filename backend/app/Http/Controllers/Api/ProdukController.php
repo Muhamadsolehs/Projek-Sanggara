@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Produk;
+use App\Models\UnitProduk;
 
 class ProdukController extends Controller
 {
     public function index(Request $request)
     {
         try {
-            $query = Produk::with('kategori')
+            $query = Produk::with(['kategori', 'units'])
                 ->orderByRaw('COALESCE(updated_at, created_at) DESC')
                 ->orderByDesc('id_produk');
 
@@ -32,14 +33,17 @@ class ProdukController extends Controller
             }
 
             $produk = $query->get()->map(function ($p) {
+                $units = $p->units;
+                $stokTotal = $units->where('status', '!=', 'hilang')->count();
+                $stokSiap = $units->where('status', 'tersedia')->count();
+                $stokDisewa = $units->whereIn('status', ['disewa', 'dibooking'])->count();
+                $stokRusak = $units->where('status', 'rusak')->count();
+
                 $status = $p->status;
                 if ($status !== 'maintenance') {
-                    if ((int)$p->stok_siap <= 0) {
-                        $status = 'habis';
-                    } elseif ($status === 'habis' && (int)$p->stok_siap > 0) {
-                        $status = 'tersedia';
-                    }
+                    $status = $stokSiap > 0 ? 'tersedia' : 'habis';
                 }
+
                 return [
                     'id_produk' => $p->id_produk,
                     'kode_produk' => $p->kode_produk,
@@ -49,14 +53,25 @@ class ProdukController extends Controller
                     'harga_sewa' => (float)$p->harga_sewa,
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
                     'denda_per_hari' => (float)$p->denda_per_hari,
-                    'stok_total' => $p->stok_total,
-                    'stok_siap' => $p->stok_siap,
-                    'stok_disewa' => $p->stok_disewa,
+                    'stok_total' => $stokTotal ?: $p->stok_total,
+                    'stok_siap' => $stokSiap,
+                    'stok_disewa' => $stokDisewa,
                     'stok_cuci' => $p->stok_cuci,
-                    'stok_rusak' => $p->stok_rusak,
+                    'stok_rusak' => $stokRusak,
                     'foto_url' => $p->foto_url,
                     'foto_produk' => $p->foto_produk,
                     'status' => $status,
+                    'units' => $units->map(function ($u) {
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => $u->status,
+                        ];
+                    }),
                 ];
             });
 
@@ -110,13 +125,7 @@ class ProdukController extends Controller
                 $validated['kode_produk'] = $request->kode_produk;
             }
 
-            // Sistem Single Item (Setiap produk adalah 1 item unik)
             $validated['status'] = !empty($validated['status']) ? strtolower($validated['status']) : 'tersedia';
-            $validated['stok_total'] = 1;
-            $validated['stok_siap'] = ($validated['status'] === 'tersedia') ? 1 : 0;
-            $validated['stok_disewa'] = ($validated['status'] === 'habis' || $validated['status'] === 'disewa') ? 1 : 0;
-            $validated['stok_cuci'] = 0;
-            $validated['stok_rusak'] = ($validated['status'] === 'maintenance') ? 1 : 0;
             $validated['denda_per_hari'] = isset($validated['denda_per_hari']) ? (float)$validated['denda_per_hari'] : round($validated['harga_sewa'] * 0.15);
 
             if ($request->hasFile('foto_produk') || $request->filled('foto_produk')) {
@@ -124,6 +133,26 @@ class ProdukController extends Controller
             }
 
             $produk = Produk::create($validated);
+
+            // Buat 3 unit awal untuk produk baru ini
+            $defaultUnits = [
+                ['nomor' => 1, 'nama' => 'Unit 1', 'spesifikasi' => 'Ukuran M'],
+                ['nomor' => 2, 'nama' => 'Unit 2', 'spesifikasi' => 'Ukuran L'],
+                ['nomor' => 3, 'nama' => 'Unit 3', 'spesifikasi' => 'Ukuran XL'],
+            ];
+
+            foreach ($defaultUnits as $u) {
+                UnitProduk::create([
+                    'id_produk' => $produk->id_produk,
+                    'nomor_unit' => $u['nomor'],
+                    'kode_unit' => $produk->kode_produk . '-U' . str_pad($u['nomor'], 2, '0', STR_PAD_LEFT),
+                    'nama_unit' => $u['nama'],
+                    'detail_spesifikasi' => $u['spesifikasi'],
+                    'kondisi' => 'Baik',
+                    'status' => 'tersedia',
+                ]);
+            }
+            $produk->syncStokFromUnits();
 
             return response()->json([
                 'status' => 'success',
@@ -141,14 +170,16 @@ class ProdukController extends Controller
     public function show($id)
     {
         try {
-            $p = Produk::with('kategori')->findOrFail($id);
+            $p = Produk::with(['kategori', 'units'])->findOrFail($id);
+            $units = $p->units;
+            $stokTotal = $units->where('status', '!=', 'hilang')->count();
+            $stokSiap = $units->where('status', 'tersedia')->count();
+            $stokDisewa = $units->whereIn('status', ['disewa', 'dibooking'])->count();
+            $stokRusak = $units->where('status', 'rusak')->count();
+
             $status = $p->status;
             if ($status !== 'maintenance') {
-                if ((int)$p->stok_siap <= 0) {
-                    $status = 'habis';
-                } elseif ($status === 'habis' && (int)$p->stok_siap > 0) {
-                    $status = 'tersedia';
-                }
+                $status = $stokSiap > 0 ? 'tersedia' : 'habis';
             }
             return response()->json([
                 'status' => 'success',
@@ -163,13 +194,24 @@ class ProdukController extends Controller
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
                     'denda_per_hari' => (float)$p->denda_per_hari,
                     'denda_formatted' => 'Rp ' . number_format($p->denda_per_hari, 0, ',', '.'),
-                    'stok_total' => $p->stok_total,
-                    'stok_siap' => $p->stok_siap,
-                    'stok_disewa' => $p->stok_disewa,
+                    'stok_total' => $stokTotal ?: $p->stok_total,
+                    'stok_siap' => $stokSiap,
+                    'stok_disewa' => $stokDisewa,
                     'stok_cuci' => $p->stok_cuci,
-                    'stok_rusak' => $p->stok_rusak,
+                    'stok_rusak' => $stokRusak,
                     'foto_url' => $p->foto_url,
                     'status' => $status,
+                    'units' => $units->map(function ($u) {
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => $u->status,
+                        ];
+                    }),
                 ]
             ]);
         } catch (\Exception $e) {
@@ -199,14 +241,8 @@ class ProdukController extends Controller
                 $validated['foto_produk'] = $this->handleFotoUpload($request, $p);
             }
 
-            // Sistem Single Item
-            $targetStatus = $validated['status'] ?? $p->status;
-            $validated['stok_total'] = 1;
-            $validated['stok_siap'] = ($targetStatus === 'tersedia') ? 1 : 0;
-            $validated['stok_disewa'] = ($targetStatus === 'habis' || $targetStatus === 'disewa') ? 1 : 0;
-            $validated['stok_rusak'] = ($targetStatus === 'maintenance') ? 1 : 0;
-
             $p->update($validated);
+            $p->syncStokFromUnits();
 
             return response()->json([
                 'status' => 'success',
@@ -231,6 +267,88 @@ class ProdukController extends Controller
                 'status' => 'error',
                 'message' => $e->getMessage()
             ], 500);
+        }
+    }
+
+    public function getUnits($id)
+    {
+        try {
+            $p = Produk::with('units')->findOrFail($id);
+            return response()->json([
+                'status' => 'success',
+                'data' => $p->units,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 404);
+        }
+    }
+
+    public function storeUnit(Request $request, $id)
+    {
+        try {
+            $p = Produk::findOrFail($id);
+            $validated = $request->validate([
+                'nomor_unit' => 'nullable|integer',
+                'nama_unit' => 'nullable|string|max:60',
+                'detail_spesifikasi' => 'nullable|string|max:150',
+                'kondisi' => 'nullable|string|max:60',
+                'status' => 'nullable|string|in:tersedia,dibooking,disewa,perawatan,rusak,hilang',
+            ]);
+
+            $nextNomor = $validated['nomor_unit'] ?? (($p->units()->max('nomor_unit') ?? 0) + 1);
+            $unit = UnitProduk::create([
+                'id_produk' => $p->id_produk,
+                'nomor_unit' => $nextNomor,
+                'kode_unit' => $p->kode_produk . '-U' . str_pad($nextNomor, 2, '0', STR_PAD_LEFT),
+                'nama_unit' => $validated['nama_unit'] ?? "Unit {$nextNomor}",
+                'detail_spesifikasi' => $validated['detail_spesifikasi'] ?? null,
+                'kondisi' => $validated['kondisi'] ?? 'Baik',
+                'status' => $validated['status'] ?? 'tersedia',
+            ]);
+
+            $p->syncStokFromUnits();
+
+            return response()->json(['status' => 'success', 'data' => $unit], 201);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function updateUnit(Request $request, $unitId)
+    {
+        try {
+            $unit = UnitProduk::with('produk')->findOrFail($unitId);
+            $validated = $request->validate([
+                'nama_unit' => 'nullable|string|max:60',
+                'detail_spesifikasi' => 'nullable|string|max:150',
+                'kondisi' => 'nullable|string|max:60',
+                'status' => 'nullable|string|in:tersedia,dibooking,disewa,perawatan,rusak,hilang',
+            ]);
+
+            $unit->update($validated);
+            if ($unit->produk) {
+                $unit->produk->syncStokFromUnits();
+            }
+
+            return response()->json(['status' => 'success', 'data' => $unit]);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function destroyUnit($unitId)
+    {
+        try {
+            $unit = UnitProduk::with('produk')->findOrFail($unitId);
+            $produk = $unit->produk;
+            $unit->delete();
+            if ($produk) {
+                $produk->syncStokFromUnits();
+            }
+
+            return response()->json(['status' => 'success', 'message' => 'Unit berhasil dihapus']);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 

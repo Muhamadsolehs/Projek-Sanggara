@@ -590,7 +590,11 @@
               price: p.harga_sewa,
               grade: p.kualitas,
               stock: p.stok_siap,
-              foto_url: p.foto_url || null
+              stok_total: p.stok_total,
+              units: p.units || [],
+              available_units: p.available_units || (p.units ? p.units.filter(u => u.status === 'tersedia') : []),
+              foto_url: p.foto_url || null,
+              status: p.status
             };
           });
 
@@ -608,8 +612,10 @@
 
       grid.innerHTML = items.map((p, idx) => {
         const tint = tintClasses[idx % tintClasses.length];
-        const isRentedOrMaintenance = p.status === 'habis' || p.status === 'disewa' || p.status === 'maintenance' || (typeof p.stock !== 'undefined' && p.stock <= 0);
-        const badgeLabel = p.status === 'maintenance' ? 'Maintenance' : 'Sedang Disewa';
+        const availUnits = p.available_units || [];
+        const totalUnits = (p.units || []).length || p.stok_total || 1;
+        const isRentedOrMaintenance = p.status === 'maintenance' || availUnits.length === 0;
+        const badgeLabel = p.status === 'maintenance' ? 'Maintenance' : 'Habis Disewa';
 
         return `
           <div class="product-card" data-category="${p.catKey}" data-id="${p.id}" data-name="${p.name}" data-cat-name="${p.category}" data-price="${p.price}">
@@ -621,13 +627,18 @@
               <span class="product-cat-tag">${p.category}</span>
               <h4 class="product-name-txt" title="${p.name}">${p.name}</h4>
               <span class="product-grade-txt">${p.grade}</span>
+              <!-- Indikator Unit Tersedia -->
+              <div style="margin-top: 5px; font-size: 11px; font-weight: 600; color: ${availUnits.length > 0 ? '#059669' : '#dc2626'}; display: flex; align-items: center; gap: 4px;">
+                <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${availUnits.length > 0 ? '#10b981' : '#ef4444'};"></span>
+                <span>${availUnits.length > 0 ? `${availUnits.length} Unit Siap (${totalUnits} Total)` : 'Semua Unit Sedang Disewa'}</span>
+              </div>
             </div>
             <div class="product-card-footer">
               <div class="product-pricing">
                 <span class="tariff-label">Tarif/Hari</span>
                 <span class="tariff-price">${formatRupiah(p.price)}</span>
               </div>
-              <button class="btn-add-cart" onclick="addToCart(${p.id})" aria-label="Tambah item" ${isRentedOrMaintenance ? 'disabled style="opacity:0.35; cursor:not-allowed;" title="Item sedang disewa/tidak tersedia"' : ''}>
+              <button class="btn-add-cart" onclick="addToCart(${p.id})" aria-label="Tambah item" ${isRentedOrMaintenance ? 'disabled style="opacity:0.35; cursor:not-allowed;" title="Semua unit sedang disewa"' : ''}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
               </button>
             </div>
@@ -669,24 +680,72 @@
       });
     });
 
-    // Add item to cart (Sistem Single Item - setiap busana hanya 1 item)
-    function addToCart(productId) {
+    // Add item to cart dengan pemilihan unit
+    function addToCart(productId, unitId = null) {
       const prod = productsData.find(p => p.id === productId);
       if (!prod) return;
 
-      const existing = cart.find(item => item.id === productId);
-      if (existing) {
-        SanggaraModal.toast(`"${prod.name}" sudah ada di keranjang sewa (setiap item busana unik 1 unit).`, 'info');
+      const availUnits = prod.available_units || [];
+      if (availUnits.length === 0) {
+        if (window.SanggaraModal && SanggaraModal.toast) {
+          SanggaraModal.toast(`Semua unit untuk "${prod.name}" sedang disewa.`, 'warning');
+        }
         return;
       }
 
-      cart.push({ ...prod, qty: 1 });
+      // Unit yang sudah ada di keranjang untuk produk ini
+      const bookedUnitIdsInCart = cart.filter(item => item.id === productId).map(item => item.id_unit);
+      const freeUnits = availUnits.filter(u => !bookedUnitIdsInCart.includes(u.id_unit));
+
+      if (freeUnits.length === 0) {
+        if (window.SanggaraModal && SanggaraModal.toast) {
+          SanggaraModal.toast(`Semua unit tersedia untuk "${prod.name}" sudah dimasukkan ke keranjang.`, 'info');
+        }
+        return;
+      }
+
+      const selectedUnit = (unitId ? freeUnits.find(u => u.id_unit === unitId) : null) || freeUnits[0];
+      const cartItemKey = `${prod.id}_u${selectedUnit.id_unit}`;
+
+      cart.push({
+        ...prod,
+        cart_item_key: cartItemKey,
+        id_unit: selectedUnit.id_unit,
+        unit_name: selectedUnit.nama_unit,
+        unit_nomor: selectedUnit.nomor_unit,
+        unit_spesifikasi: selectedUnit.detail_spesifikasi || '',
+        qty: 1
+      });
+
+      renderCart();
+      if (window.SanggaraModal && SanggaraModal.toast) {
+        SanggaraModal.toast(`Ditambahkan: ${prod.name} (${selectedUnit.nama_unit})`, 'success');
+      }
+    }
+
+    // Ganti unit untuk item di keranjang
+    function changeCartItemUnit(cartItemKey, newUnitId) {
+      const item = cart.find(i => i.cart_item_key === cartItemKey);
+      if (!item) return;
+
+      const prod = productsData.find(p => p.id === item.id);
+      if (!prod) return;
+
+      const newUnit = (prod.available_units || []).find(u => u.id_unit == newUnitId);
+      if (!newUnit) return;
+
+      item.id_unit = newUnit.id_unit;
+      item.unit_name = newUnit.nama_unit;
+      item.unit_nomor = newUnit.nomor_unit;
+      item.unit_spesifikasi = newUnit.detail_spesifikasi || '';
+      item.cart_item_key = `${item.id}_u${newUnit.id_unit}`;
+
       renderCart();
     }
 
     // Remove from cart
-    function removeFromCart(productId) {
-      cart = cart.filter(i => i.id !== productId);
+    function removeFromCart(cartItemKey) {
+      cart = cart.filter(i => (i.cart_item_key || i.id) !== cartItemKey);
       renderCart();
     }
 
@@ -719,21 +778,44 @@
       btnCheckout.className = 'btn-process-checkout ready';
       btnCheckoutText.textContent = 'Proses & Cetak Struk';
 
-      // Render items (tanpa spinner qty karena setiap item adalah 1 unit busana)
-      listContainer.innerHTML = cart.map(item => `
-        <div class="cart-item-row">
-          <div class="cart-item-details">
-            <span class="cart-item-cat">${item.category}</span>
-            <span class="cart-item-title">${item.name}</span>
-            <span class="cart-item-subcalc" style="color: var(--color-primary); font-weight: 600;">${formatRupiah(item.price)} / sewa</span>
+      // Render items dengan rincian unit
+      listContainer.innerHTML = cart.map(item => {
+        const prod = productsData.find(p => p.id === item.id);
+        const otherInCartUnitIds = cart.filter(c => c.id === item.id && c.cart_item_key !== item.cart_item_key).map(c => c.id_unit);
+        const selectableUnits = (prod && prod.available_units) ? prod.available_units.filter(u => !otherInCartUnitIds.includes(u.id_unit)) : [];
+
+        return `
+        <div class="cart-item-row" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 6px;">
+          <div class="cart-item-details" style="flex: 1;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px;">
+              <span class="cart-item-cat">${item.category}</span>
+              <span style="font-size: 11px; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 2px 7px; border-radius: 4px; border: 1px solid #bae6fd;">
+                ${item.unit_name || 'Unit'} ${item.unit_spesifikasi ? '(' + item.unit_spesifikasi + ')' : ''}
+              </span>
+            </div>
+            <span class="cart-item-title" style="font-size: 13.5px; font-weight: 600; color: #1e293b;">${item.name}</span>
+            ${selectableUnits.length > 1 ? `
+              <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 11px; color: #64748b;">Pilih Unit:</span>
+                <select onchange="changeCartItemUnit('${item.cart_item_key}', this.value)" style="font-size: 11.5px; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #334155;">
+                  ${selectableUnits.map(u => `
+                    <option value="${u.id_unit}" ${u.id_unit === item.id_unit ? 'selected' : ''}>
+                      ${u.nama_unit} ${u.detail_spesifikasi ? '(' + u.detail_spesifikasi + ')' : ''}
+                    </option>
+                  `).join('')}
+                </select>
+              </div>
+            ` : ''}
+            <span class="cart-item-subcalc" style="color: var(--color-primary); font-weight: 700; font-size: 13px; display: block; margin-top: 4px;">${formatRupiah(item.price)} / sewa</span>
           </div>
-          <div class="cart-item-controls">
-            <button type="button" class="btn-remove-item" onclick="removeFromCart(${item.id})" title="Hapus dari Keranjang">
+          <div class="cart-item-controls" style="margin-left: 8px;">
+            <button type="button" class="btn-remove-item" onclick="removeFromCart('${item.cart_item_key}')" title="Hapus dari Keranjang">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       // Calculate Total
       const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
@@ -1064,7 +1146,11 @@
           opsi_pembayaran: paymentOption,
           metode_bayar: activeMethod,
           uang_diterima: cashReceived,
-          items: cart.map(item => ({ id_produk: item.id, jumlah: 1 }))
+          items: cart.map(item => ({ 
+            id_produk: item.id, 
+            id_unit: item.id_unit || null,
+            jumlah: 1 
+          }))
         };
         const res = await SanggaraAPI.checkoutKasir(payload);
         if (res && res.status === 'success' && res.data && res.data.id_booking) {

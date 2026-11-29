@@ -159,6 +159,7 @@
                   <th>KUALITAS</th>
                   <th>FOTO</th>
                   <th>HARGA SEWA</th>
+                  <th>UNIT & STOK</th>
                   <th>STATUS</th>
                   <th style="text-align: center; width: 140px;">AKSI</th>
                 </tr>
@@ -235,6 +236,17 @@
         <div class="detail-row-item">
           <span class="detail-label">Status Produk</span>
           <span class="detail-value" id="detailStatusBadge">TERSEDIA</span>
+        </div>
+
+        <!-- Daftar Unit Barang -->
+        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 13px; font-weight: 700; color: #1e293b;">Daftar Unit Barang</span>
+            <span id="detailUnitSummary" style="font-size: 11.5px; color: #059669; font-weight: 600;">-</span>
+          </div>
+          <div id="detailUnitsList" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto;">
+            <!-- Rendered dynamically -->
+          </div>
         </div>
       </div>
       <div class="modal-card-footer">
@@ -358,6 +370,12 @@
               </td>
               <td style="font-weight: 700; color: #00b87c; font-size: 13.5px;">${p.harga_formatted}</td>
               <td>
+                <div style="font-weight: 700; color: #1e293b; font-size: 13px;">${p.stok_siap} / ${p.stok_total || (p.units ? p.units.length : 3)} Unit</div>
+                <div style="font-size: 11px; color: ${p.stok_siap > 0 ? '#059669' : '#dc2626'}; font-weight: 600;">
+                  ${p.stok_siap > 0 ? `${p.stok_siap} Tersedia` : 'Semua Disewa'}
+                </div>
+              </td>
+              <td>
                 <span class="badge ${statusBadgeClass}">
                   ${statusLabel}
                 </span>
@@ -461,6 +479,49 @@
         const badge = document.getElementById('detailStatusBadge');
         badge.textContent = effStatus === 'tersedia' ? 'TERSEDIA' : (effStatus === 'maintenance' ? 'MAINTENANCE' : 'SEDANG DISEWA');
         badge.className = effStatus === 'tersedia' ? 'badge badge-success' : (effStatus === 'maintenance' ? 'badge badge-warning' : 'badge badge-danger');
+
+        // Render Units List
+        const unitContainer = document.getElementById('detailUnitsList');
+        const unitSummary = document.getElementById('detailUnitSummary');
+        const units = p.units || [];
+        if (unitSummary) {
+          unitSummary.textContent = `${p.stok_siap || 0} Siap / ${units.length || (p.stok_total || 3)} Total Unit`;
+        }
+        if (unitContainer) {
+          if (units.length > 0) {
+            unitContainer.innerHTML = units.map(u => {
+              const uStatus = (u.status || 'tersedia').toLowerCase();
+              let uBadgeClass = 'badge-success';
+              let uBadgeLabel = 'TERSEDIA';
+              if (uStatus === 'disewa' || uStatus === 'dibooking') {
+                uBadgeClass = 'badge-info';
+                uBadgeLabel = 'DISEWA';
+              } else if (uStatus === 'rusak') {
+                uBadgeClass = 'badge-danger';
+                uBadgeLabel = 'RUSAK';
+              } else if (uStatus === 'hilang') {
+                uBadgeClass = 'badge-secondary';
+                uBadgeLabel = 'HILANG';
+              } else if (uStatus === 'perawatan') {
+                uBadgeClass = 'badge-warning';
+                uBadgeLabel = 'PERAWATAN';
+              }
+
+              return `
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
+                  <div>
+                    <span style="font-weight: 700; font-size: 12.5px; color: #1e293b;">${u.nama_unit || 'Unit ' + u.nomor_unit}</span>
+                    <span style="font-size: 11px; color: #64748b; margin-left: 4px;">(${u.kode_unit || '-'})</span>
+                    <div style="font-size: 11.5px; color: #475569;">${u.detail_spesifikasi || '-'} &bull; Kondisi: <strong>${u.kondisi || 'Baik'}</strong></div>
+                  </div>
+                  <span class="badge ${uBadgeClass}" style="font-size: 10.5px;">${uBadgeLabel}</span>
+                </div>
+              `;
+            }).join('');
+          } else {
+            unitContainer.innerHTML = `<div style="font-size: 12px; color: #94a3b8; text-align: center; padding: 10px;">Belum ada data unit</div>`;
+          }
+        }
 
         const btnEdit = document.getElementById('btnEditFromDetail');
         btnEdit.onclick = () => {

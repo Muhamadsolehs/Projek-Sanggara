@@ -47,8 +47,16 @@ Route::get('/booking', [BookingController::class, 'index']);
 Route::get('/booking/{id}', [BookingController::class, 'show']);
 Route::put('/booking/{id}', [BookingController::class, 'update']);
 Route::post('/booking/{id}', [BookingController::class, 'update']);
+Route::post('/booking/{id}/kembali', [BookingController::class, 'kembalikan']);
 Route::delete('/booking/{id}', [BookingController::class, 'destroy']);
 Route::get('/pesanan', [BookingController::class, 'pesanan']);
+
+// Unit Produk / Barang
+Route::get('/produk/{id}/units', [ProdukController::class, 'getUnits']);
+Route::post('/produk/{id}/units', [ProdukController::class, 'storeUnit']);
+Route::put('/units/{id}', [ProdukController::class, 'updateUnit']);
+Route::post('/units/{id}', [ProdukController::class, 'updateUnit']);
+Route::delete('/units/{id}', [ProdukController::class, 'destroyUnit']);
 
 // Master Data: Produk, Pelanggan, Kategori, Kecamatan
 Route::get('/kecamatan', [KecamatanController::class, 'index']);
