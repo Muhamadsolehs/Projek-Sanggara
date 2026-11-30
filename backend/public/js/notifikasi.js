@@ -1,0 +1,573 @@
+/**
+ * Sanggara Management System - Notification Center & Realtime Schedule Alerts
+ * File: js/notifikasi.js
+ * Fitur: Notifikasi Pengambilan & Penyerahan/Pengembalian Barang Sesuai Tanggal
+ */
+
+(function () {
+  'use strict';
+
+  const NotifikasiSanggara = {
+    unreadCount: 0,
+    notifications: [],
+    summary: {},
+    activeTab: 'all',
+    popoverOpen: false,
+
+    async init() {
+      this.injectStyles();
+      this.setupHeaderBell();
+      await this.loadJadwalNotifikasi();
+
+      // Inisialisasi Firebase Notification Manager jika ada
+      if (window.SanggaraFirebase) {
+        window.SanggaraFirebase.init();
+      }
+
+      // Polling berkala setiap 60 detik untuk pembaruan realtime
+      setInterval(() => {
+        this.loadJadwalNotifikasi(true);
+      }, 60000);
+    },
+
+    injectStyles() {
+      if (document.getElementById('sanggara-notif-styles')) return;
+
+      const style = document.createElement('style');
+      style.id = 'sanggara-notif-styles';
+      style.textContent = `
+        /* Notification Bell Badge Counter */
+        .btn-icon-badge {
+          position: relative;
+          cursor: pointer;
+        }
+        .notif-badge-count {
+          position: absolute;
+          top: 3px;
+          right: 3px;
+          min-width: 18px;
+          height: 18px;
+          padding: 0 4px;
+          border-radius: 9px;
+          background: #ef4444;
+          color: #ffffff;
+          font-size: 10.5px;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 2px solid #ffffff;
+          box-shadow: 0 2px 4px rgba(239, 68, 68, 0.4);
+          animation: notifPulse 2s infinite;
+        }
+        @keyframes notifPulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.1); }
+        }
+
+        /* Popover Container */
+        .notif-popover-panel {
+          position: absolute;
+          top: calc(100% + 12px);
+          right: 0;
+          width: 390px;
+          max-width: 92vw;
+          background: #ffffff;
+          border-radius: 14px;
+          box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15), 0 0 1px rgba(0,0,0,0.1);
+          border: 1px solid #e2e8f0;
+          z-index: 1000;
+          display: none;
+          flex-direction: column;
+          overflow: hidden;
+          font-family: inherit;
+        }
+        .notif-popover-panel.active {
+          display: flex;
+          animation: popoverFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes popoverFadeIn {
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
+        .notif-header {
+          padding: 14px 18px;
+          border-bottom: 1px solid #f1f5f9;
+          background: #f8fafc;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .notif-title {
+          font-size: 14px;
+          font-weight: 700;
+          color: #0f172a;
+          margin: 0;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .notif-date-badge {
+          font-size: 11px;
+          font-weight: 600;
+          color: #059669;
+          background: #ecfdf5;
+          padding: 2px 8px;
+          border-radius: 12px;
+          border: 1px solid #a7f3d0;
+        }
+
+        /* Tabs Filter */
+        .notif-tabs-bar {
+          display: flex;
+          border-bottom: 1px solid #f1f5f9;
+          background: #ffffff;
+          padding: 0 12px;
+        }
+        .notif-tab-btn {
+          flex: 1;
+          background: none;
+          border: none;
+          padding: 10px 4px;
+          font-size: 12px;
+          font-weight: 600;
+          color: #64748b;
+          border-bottom: 2px solid transparent;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .notif-tab-btn:hover {
+          color: #0f172a;
+        }
+        .notif-tab-btn.active {
+          color: #059669;
+          border-bottom-color: #059669;
+        }
+
+        /* List Items */
+        .notif-items-list {
+          max-height: 380px;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+        }
+        .notif-card-item {
+          padding: 12px 16px;
+          border-bottom: 1px solid #f8fafc;
+          display: flex;
+          gap: 12px;
+          transition: background 0.15s;
+          text-decoration: none;
+          color: inherit;
+        }
+        .notif-card-item:hover {
+          background: #f8fafc;
+        }
+        .notif-card-item.level-danger {
+          background: #fffafa;
+          border-left: 3px solid #ef4444;
+        }
+        .notif-card-item.level-warning {
+          background: #fffdfa;
+          border-left: 3px solid #f59e0b;
+        }
+        .notif-card-item.level-success {
+          background: #fafdfb;
+          border-left: 3px solid #10b981;
+        }
+        .notif-card-item.level-info {
+          border-left: 3px solid #3b82f6;
+        }
+
+        .notif-icon-circle {
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          margin-top: 2px;
+        }
+        .icon-circle-danger { background: #fee2e2; color: #dc2626; }
+        .icon-circle-warning { background: #fef3c7; color: #d97706; }
+        .icon-circle-success { background: #dcfce7; color: #16a34a; }
+        .icon-circle-info { background: #dbeafe; color: #2563eb; }
+
+        .notif-content-block {
+          flex: 1;
+        }
+        .notif-item-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 3px;
+        }
+        .notif-tag-pill {
+          font-size: 10px;
+          font-weight: 700;
+          padding: 1px 6px;
+          border-radius: 4px;
+          text-transform: uppercase;
+        }
+        .tag-danger { background: #fee2e2; color: #dc2626; }
+        .tag-warning { background: #fef3c7; color: #b45309; }
+        .tag-success { background: #dcfce7; color: #15803d; }
+        .tag-info { background: #dbeafe; color: #1d4ed8; }
+
+        .notif-item-title {
+          font-size: 13px;
+          font-weight: 700;
+          color: #0f172a;
+          margin: 0 0 3px 0;
+          line-height: 1.3;
+        }
+        .notif-item-text {
+          font-size: 12px;
+          color: #475569;
+          margin: 0 0 6px 0;
+          line-height: 1.4;
+        }
+        .notif-item-meta {
+          font-size: 11px;
+          color: #94a3b8;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .notif-action-link {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: #059669;
+          text-decoration: underline;
+          cursor: pointer;
+        }
+
+        /* Footer */
+        .notif-footer {
+          padding: 10px 16px;
+          border-top: 1px solid #f1f5f9;
+          background: #f8fafc;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 11.5px;
+        }
+        .btn-notif-action {
+          background: none;
+          border: none;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: #059669;
+          cursor: pointer;
+          padding: 4px 6px;
+          border-radius: 4px;
+        }
+        .btn-notif-action:hover {
+          background: #ecfdf5;
+        }
+      `;
+      document.head.appendChild(style);
+    },
+
+    setupHeaderBell() {
+      const bellBtn = document.querySelector('.btn-icon-badge');
+      if (!bellBtn) return;
+
+      // Jadikan container relative
+      bellBtn.parentElement.style.position = 'relative';
+
+      // Ganti badge dot dengan badge counter
+      let badgeEl = bellBtn.querySelector('.notif-badge-count');
+      if (!badgeEl) {
+        badgeEl = document.createElement('span');
+        badgeEl.className = 'notif-badge-count';
+        badgeEl.style.display = 'none';
+        badgeEl.textContent = '0';
+        bellBtn.appendChild(badgeEl);
+      }
+
+      // Hapus dot lama jika ada
+      const oldDot = bellBtn.querySelector('.badge-dot');
+      if (oldDot) oldDot.style.display = 'none';
+
+      // Buat panel popover jika belum ada
+      let popover = document.getElementById('sanggaraNotifPopover');
+      if (!popover) {
+        popover = document.createElement('div');
+        popover.id = 'sanggaraNotifPopover';
+        popover.className = 'notif-popover-panel';
+        popover.innerHTML = `
+          <div class="notif-header">
+            <div class="notif-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              <span>Jadwal Sewa Busana</span>
+            </div>
+            <span class="notif-date-badge" id="notifHeaderDate">Hari Ini</span>
+          </div>
+
+          <div class="notif-tabs-bar">
+            <button class="notif-tab-btn active" onclick="SanggaraNotifikasi.filterTab('all', this)">Semua (<span id="tabCountAll">0</span>)</button>
+            <button class="notif-tab-btn" onclick="SanggaraNotifikasi.filterTab('pengambilan', this)">Pengambilan (<span id="tabCountAmbil">0</span>)</button>
+            <button class="notif-tab-btn" onclick="SanggaraNotifikasi.filterTab('pengembalian', this)">Pengembalian (<span id="tabCountKembali">0</span>)</button>
+          </div>
+
+          <div class="notif-items-list" id="notifListContainer">
+            <div style="text-align: center; padding: 30px; color: #94a3b8; font-size: 12.5px;">Memuat pemberitahuan jadwal...</div>
+          </div>
+
+          <div class="notif-footer">
+            <button class="btn-notif-action" onclick="SanggaraNotifikasi.mintaIzinPushNotif()" title="Aktifkan notifikasi desktop browser/Firebase">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px; margin-right:3px;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              Aktifkan Push Notif
+            </button>
+            <button class="btn-notif-action" onclick="SanggaraNotifikasi.tesNotifikasi()" style="color:#64748b;">
+              Tes Notif
+            </button>
+          </div>
+        `;
+
+        bellBtn.parentElement.appendChild(popover);
+      }
+
+      // Toggle click
+      bellBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.togglePopover();
+      };
+
+      // Tutup jika klik di luar
+      document.addEventListener('click', (e) => {
+        if (!popover.contains(e.target) && !bellBtn.contains(e.target)) {
+          this.closePopover();
+        }
+      });
+    },
+
+    togglePopover() {
+      const popover = document.getElementById('sanggaraNotifPopover');
+      if (!popover) return;
+      this.popoverOpen = !this.popoverOpen;
+      if (this.popoverOpen) {
+        popover.classList.add('active');
+        this.renderNotificationsList();
+      } else {
+        popover.classList.remove('active');
+      }
+    },
+
+    closePopover() {
+      const popover = document.getElementById('sanggaraNotifPopover');
+      if (popover) {
+        popover.classList.remove('active');
+        this.popoverOpen = false;
+      }
+    },
+
+    async loadJadwalNotifikasi(silent = false) {
+      try {
+        const res = await fetch('http://127.0.0.1:8000/api/notifikasi/jadwal', {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) throw new Error('Gagal memuat jadwal notifikasi');
+        const json = await res.json();
+
+        if (json.status === 'success') {
+          const prevCount = this.unreadCount;
+          this.notifications = json.data || [];
+          this.summary = json.summary || {};
+          this.unreadCount = this.notifications.length;
+
+          this.updateBadgeUI();
+
+          // Mainkan suara jika ada notifikasi baru saat polling
+          if (!silent && this.unreadCount > prevCount && prevCount > 0) {
+            this.playChime();
+          }
+
+          if (this.popoverOpen) {
+            this.renderNotificationsList();
+          }
+        }
+      } catch (err) {
+        console.warn('Gagal memuat notifikasi jadwal sewa:', err);
+      }
+    },
+
+    updateBadgeUI() {
+      const badgeEl = document.querySelector('.notif-badge-count');
+      if (badgeEl) {
+        if (this.unreadCount > 0) {
+          badgeEl.textContent = this.unreadCount;
+          badgeEl.style.display = 'flex';
+        } else {
+          badgeEl.style.display = 'none';
+        }
+      }
+
+      const dateBadge = document.getElementById('notifHeaderDate');
+      if (dateBadge && this.summary.tanggal_sekarang) {
+        dateBadge.textContent = this.summary.tanggal_sekarang;
+      }
+
+      // Tab counters
+      const tabAll = document.getElementById('tabCountAll');
+      const tabAmbil = document.getElementById('tabCountAmbil');
+      const tabKembali = document.getElementById('tabCountKembali');
+
+      if (tabAll) tabAll.textContent = this.notifications.length;
+      if (tabAmbil) {
+        const ambilCount = this.notifications.filter(n => n.kategori.startsWith('pengambilan')).length;
+        tabAmbil.textContent = ambilCount;
+      }
+      if (tabKembali) {
+        const kembaliCount = this.notifications.filter(n => n.kategori === 'pengembalian' || n.kategori === 'overdue').length;
+        tabKembali.textContent = kembaliCount;
+      }
+    },
+
+    filterTab(tab, btnEl) {
+      this.activeTab = tab;
+      document.querySelectorAll('.notif-tab-btn').forEach(btn => btn.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      this.renderNotificationsList();
+    },
+
+    renderNotificationsList() {
+      const container = document.getElementById('notifListContainer');
+      if (!container) return;
+
+      let filtered = this.notifications;
+      if (this.activeTab === 'pengambilan') {
+        filtered = this.notifications.filter(n => n.kategori.startsWith('pengambilan'));
+      } else if (this.activeTab === 'pengembalian') {
+        filtered = this.notifications.filter(n => n.kategori === 'pengembalian' || n.kategori === 'overdue');
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div style="text-align: center; padding: 36px 20px; color: #94a3b8;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.8" style="margin-bottom:8px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+            <div style="font-size: 13px; font-weight: 600; color: #64748b;">Tidak Ada Jadwal Sewa</div>
+            <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">Tidak ada pengambilan atau pengembalian untuk filter ini.</div>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+      filtered.forEach(notif => {
+        let iconSvg = '';
+        if (notif.level === 'danger') {
+          iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+        } else if (notif.level === 'warning') {
+          iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>`;
+        } else {
+          iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="18" height="18" rx="2"></rect><polyline points="9 11 12 14 22 4"></polyline></svg>`;
+        }
+
+        const actionText = notif.kategori === 'overdue' || notif.kategori === 'pengembalian' 
+          ? 'Proses Pengembalian Barang &rarr;' 
+          : 'Lihat Detail & Serah Terima &rarr;';
+
+        const actionUrl = notif.kategori === 'overdue' || notif.kategori === 'pengembalian'
+          ? `booking-tabel.html?aksi=kembali&id=${notif.id_booking}`
+          : `booking-tabel.html?id=${notif.id_booking}`;
+
+        html += `
+          <div class="notif-card-item level-${notif.level}">
+            <div class="notif-icon-circle icon-circle-${notif.level}">
+              ${iconSvg}
+            </div>
+            <div class="notif-content-block">
+              <div class="notif-item-header">
+                <span class="notif-tag-pill tag-${notif.level}">${notif.kategori_label}</span>
+                <span style="font-size: 10.5px; color: #94a3b8; font-weight: 500;">${notif.tanggal_target_formatted}</span>
+              </div>
+              <h5 class="notif-item-title">${notif.judul}</h5>
+              <p class="notif-item-text">${notif.pesan}</p>
+              <div class="notif-item-meta">
+                <span>Nota: <strong>${notif.no_nota || '-'}</strong></span>
+                <span>Telp: <strong>${notif.no_telepon || '-'}</strong></span>
+              </div>
+              <div style="margin-top: 6px;">
+                <a href="${actionUrl}" class="notif-action-link">${actionText}</a>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    },
+
+    async mintaIzinPushNotif() {
+      if (window.SanggaraFirebase) {
+        const token = await window.SanggaraFirebase.mintaIzinDanAmbilToken();
+        if (token) {
+          alert('Notifikasi browser untuk admin telah AKTIF!\nAnda akan menerima pemberitahuan setiap ada jadwal pengambilan dan pengembalian barang sesuai tanggal.');
+          this.tesNotifikasi();
+        } else {
+          alert('Izin notifikasi tidak diberikan atau ditolak di browser.');
+        }
+      } else {
+        if ('Notification' in window) {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            alert('Notifikasi browser aktif!');
+            this.tesNotifikasi();
+          }
+        }
+      }
+    },
+
+    tesNotifikasi() {
+      this.playChime();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('Sanggara: Notifikasi Aktif', {
+          body: 'Notifikasi jadwal pengambilan & penyerahan barang berhasil terhubung ke browser!',
+          icon: '/image/logo.png'
+        });
+      } else {
+        alert('Notifikasi Berhasil Diuji!\n(Catatan: Klik "Aktifkan Push Notif" untuk memunculkan notifikasi pop-up desktop di luar browser)');
+      }
+    },
+
+    /**
+     * Efek suara notifikasi menggunakan Web Audio API (Synthesizer Chime)
+     */
+    playChime() {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.4);
+      } catch (e) {
+        // Abaikan jika audio context diblokir oleh browser sebelum interaksi pengguna
+      }
+    }
+  };
+
+  // Expose ke global
+  window.SanggaraNotifikasi = NotifikasiSanggara;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => NotifikasiSanggara.init());
+  } else {
+    NotifikasiSanggara.init();
+  }
+})();

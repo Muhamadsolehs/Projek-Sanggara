@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\LaporanController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\KecamatanController;
 use App\Http\Controllers\Api\RegionController;
+use App\Http\Controllers\Api\NotifikasiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -95,3 +96,9 @@ Route::post('/laporan/pengeluaran', [LaporanController::class, 'storePengeluaran
 Route::put('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']);
 Route::post('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']); // fallback
 Route::delete('/laporan/pengeluaran/{id}', [LaporanController::class, 'destroyPengeluaran']);
+
+// Notifikasi Firebase & Jadwal Pengambilan / Pengembalian
+Route::get('/notifikasi/jadwal', [NotifikasiController::class, 'getJadwalNotifikasi']);
+Route::post('/notifikasi/save-token', [NotifikasiController::class, 'saveToken']);
+Route::post('/notifikasi/kirim', [NotifikasiController::class, 'kirimPushNotifikasi']);
+Route::post('/notifikasi/broadcast-hari-ini', [NotifikasiController::class, 'broadcastJadwalHariIni']);
