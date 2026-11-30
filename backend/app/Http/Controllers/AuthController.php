@@ -43,8 +43,8 @@ class AuthController extends Controller
 
                 Auth::login($user);
 
-                // Redirect langsung ke dashboard utama
-                return redirect('/pages/dashboard.html');
+                // Redirect langsung ke dashboard utama (Blade template)
+                return redirect('/dashboard');
             }
         }
 
