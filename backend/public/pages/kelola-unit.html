@@ -95,6 +95,29 @@
     .kondisi-rusak { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
     .kondisi-hilang { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
 
+    .form-control {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: #1e293b;
+      outline: none;
+      background: #ffffff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-control:focus {
+      border-color: #059669;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      color: #334155;
+    }
+
     .unit-code-pill {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
@@ -367,14 +390,16 @@
   </div>
 
   <!-- ==================== MODAL TAMBAH UNIT ==================== -->
-  <div class="modal" id="modalTambahUnit">
-    <div class="modal-dialog" style="max-width: 500px;">
-      <div class="modal-header">
-        <h3 class="modal-title">Tambah Unit Baru</h3>
-        <button class="modal-close" onclick="closeModal('modalTambahUnit')">&times;</button>
+  <div class="modal-overlay" id="modalTambahUnit">
+    <div class="modal-card-box" style="max-width: 520px;">
+      <div class="modal-card-header">
+        <h3 class="modal-card-title">Tambah Unit Baru</h3>
+        <button type="button" class="btn-close-x" onclick="closeModal('modalTambahUnit')" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
       <form id="formTambahUnit" onsubmit="handleTambahUnit(event)">
-        <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="modal-card-body" style="display: flex; flex-direction: column; gap: 14px;">
           <div>
             <label class="form-label" style="font-weight: 600;">Pilih Produk / Busana <span style="color:#ef4444;">*</span></label>
             <select id="tambahIdProduk" class="form-control" required onchange="handleSelectProdukChange()">
@@ -419,24 +444,26 @@
             </div>
           </div>
         </div>
-        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <div class="modal-card-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modalTambahUnit')">Batal</button>
-          <button type="submit" class="btn btn-primary" id="btnSubmitTambahUnit">Simpan Unit</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitTambahUnit" style="background:#059669; border-color:#059669;">Simpan Unit</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- ==================== MODAL EDIT UNIT ==================== -->
-  <div class="modal" id="modalEditUnit">
-    <div class="modal-dialog" style="max-width: 500px;">
-      <div class="modal-header">
-        <h3 class="modal-title">Edit Unit Barang</h3>
-        <button class="modal-close" onclick="closeModal('modalEditUnit')">&times;</button>
+  <div class="modal-overlay" id="modalEditUnit">
+    <div class="modal-card-box" style="max-width: 520px;">
+      <div class="modal-card-header">
+        <h3 class="modal-card-title">Edit Unit Barang</h3>
+        <button type="button" class="btn-close-x" onclick="closeModal('modalEditUnit')" aria-label="Tutup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
       <form id="formEditUnit" onsubmit="handleEditUnit(event)">
         <input type="hidden" id="editUnitId">
-        <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="modal-card-body" style="display: flex; flex-direction: column; gap: 14px;">
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
             <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 600;">Busana Induk</div>
             <div id="editProdukNama" style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px;">-</div>
@@ -482,9 +509,9 @@
             Setiap perubahan status unit akan otomatis mengupdate ketersediaan stok siap sewa pada katalog kasir.
           </div>
         </div>
-        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <div class="modal-card-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="closeModal('modalEditUnit')">Batal</button>
-          <button type="submit" class="btn btn-primary" id="btnSubmitEditUnit">Simpan Perubahan</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitEditUnit" style="background:#059669; border-color:#059669;">Simpan Perubahan</button>
         </div>
       </form>
     </div>
@@ -500,6 +527,16 @@
       await loadProdukOptions();
       await loadUnits();
     });
+
+    function openModal(modalId) {
+      const m = document.getElementById(modalId);
+      if (m) m.classList.add('active');
+    }
+
+    function closeModal(modalId) {
+      const m = document.getElementById(modalId);
+      if (m) m.classList.remove('active');
+    }
 
     async function loadProdukOptions() {
       try {
