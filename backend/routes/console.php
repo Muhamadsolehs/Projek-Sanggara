@@ -12,8 +12,14 @@ Artisan::command('notifikasi:cek-jadwal', function () {
     $res = $controller->getJadwalNotifikasi(request());
     $json = $res->getData(true);
 
+    if (($json['status'] ?? '') !== 'success') {
+        $this->error("Gagal memeriksa jadwal: " . ($json['message'] ?? 'Unknown error'));
+        return;
+    }
+
     $summary = $json['summary'] ?? [];
-    $this->info("=== PENGECEKAN NOTIFIKASI JADWAL SEWA ({$summary['tanggal_sekarang']}) ===");
+    $tgl = $summary['tanggal_sekarang'] ?? date('d F Y');
+    $this->info("=== PENGECEKAN NOTIFIKASI JADWAL SEWA ({$tgl}) ===");
     $this->line("Total Notifikasi: " . ($summary['total_notifikasi'] ?? 0));
     $this->line("Pengambilan Hari Ini: " . ($summary['pengambilan_hari_ini'] ?? 0));
     $this->line("Pengembalian Hari Ini: " . ($summary['pengembalian_hari_ini'] ?? 0));
