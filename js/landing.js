@@ -1,16 +1,67 @@
 /**
- * SANGGARA - LANDING PAGE CLIENT CONTROLLER
- * Architecture: Shadcn UI Inspired Interactive Components
+ * SANGGARA - ULTRA-MODERN CLIENT CONTROLLER
+ * Architecture: Interactive Hero Costume Deck, Bento Calculator, Shadcn Tabs & Dialog
  */
 
 let catalogProducts = [];
 let activeTab = 'all';
 
+// Interactive Hero Costume Showcase Data
+const heroCostumes = [
+  {
+    id: 1,
+    name: "Busana Tari Jaipong Sutra",
+    category: "Busana Tari Tradisional",
+    desc: "Bahan sutra halus, bordir prada emas, lengkap selendang &bull; Grade A",
+    price: 150000,
+    dp: 37500,
+    statusText: "3 Unit Bebas &bull; Siap Disewa",
+    image: "/uploads/produk/prod_1_1795514255.png",
+    stepper: {
+      ambil: "Jumat, 29 Nov",
+      pakai: "Sabtu, 30 Nov",
+      kembali: "Minggu, 01 Des"
+    }
+  },
+  {
+    id: 2,
+    name: "Kebaya Modern Brokat Emas",
+    category: "Kebaya Wisuda & Resepsi",
+    desc: "Brokat perancis premium, furing katun adem, kancing mutiara &bull; Grade A",
+    price: 120000,
+    dp: 30000,
+    statusText: "2 Unit Bebas &bull; Siap Disewa",
+    image: "/image/logo.png",
+    stepper: {
+      ambil: "Kamis, 28 Nov",
+      pakai: "Jumat, 29 Nov",
+      kembali: "Sabtu, 30 Nov"
+    }
+  },
+  {
+    id: 5,
+    name: "Gaun Pengantin Sunda Siger Melati",
+    category: "Pengantin & Adat Sunda",
+    desc: "Paket lengkap siger sunda, kembang goyang, ronce melati steril &bull; Super Premium",
+    price: 350000,
+    dp: 87500,
+    statusText: "1 Unit Tersedia &bull; Reservasi Cepat",
+    image: "/image/logo.png",
+    stepper: {
+      ambil: "Sabtu, 30 Nov",
+      pakai: "Minggu, 01 Des",
+      kembali: "Senin, 02 Des"
+    }
+  }
+];
+
 document.addEventListener('DOMContentLoaded', () => {
+  initHeroDeck();
   initCatalogFeed();
   initTabsAndSearch();
   initAccordions();
   initPaymentRadioCards();
+  initBentoCalculator();
 });
 
 // Format Currency
@@ -22,7 +73,72 @@ function formatRupiah(num) {
   }).format(num);
 }
 
-// 1. Fetch & Initialize Products Catalog
+// 1. Interactive Hero Costume Deck Switcher
+function initHeroDeck() {
+  const switchBtns = document.querySelectorAll('.btn-deck-switch');
+  switchBtns.forEach((btn, index) => {
+    btn.addEventListener('click', () => {
+      switchBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderHeroDeck(index);
+    });
+  });
+}
+
+function renderHeroDeck(index) {
+  const data = heroCostumes[index] || heroCostumes[0];
+  const thumbEl = document.getElementById('heroDeckThumb');
+  const catEl = document.getElementById('heroDeckCat');
+  const nameEl = document.getElementById('heroDeckName');
+  const descEl = document.getElementById('heroDeckDesc');
+  const statusEl = document.getElementById('heroDeckStatus');
+  const dpEl = document.getElementById('heroDeckDpPill');
+  const stepAmbil = document.getElementById('heroStepAmbil');
+  const stepPakai = document.getElementById('heroStepPakai');
+  const stepKembali = document.getElementById('heroStepKembali');
+  const quickBookBtn = document.getElementById('heroQuickBookBtn');
+
+  if (thumbEl) {
+    thumbEl.src = data.image;
+    thumbEl.alt = data.name;
+  }
+  if (catEl) catEl.textContent = data.category;
+  if (nameEl) nameEl.textContent = data.name;
+  if (descEl) descEl.innerHTML = data.desc;
+  if (statusEl) statusEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${data.statusText}</span>`;
+  if (dpEl) dpEl.textContent = `DP 25% (${formatRupiah(data.dp)})`;
+
+  if (stepAmbil) stepAmbil.textContent = data.stepper.ambil;
+  if (stepPakai) stepPakai.textContent = data.stepper.pakai;
+  if (stepKembali) stepKembali.textContent = data.stepper.kembali;
+
+  if (quickBookBtn) {
+    quickBookBtn.onclick = () => openBookingDialog(data.id);
+  }
+}
+
+// 2. Bento Interactive DP Calculator
+function initBentoCalculator() {
+  const select = document.getElementById('bentoCalcSelect');
+  if (!select) return;
+
+  const updateCalc = () => {
+    const val = Number(select.value || 150000);
+    const dp = Math.round(val * 0.25);
+    const sisa = val - dp;
+
+    const dpEl = document.getElementById('bentoDpResult');
+    const sisaEl = document.getElementById('bentoSisaResult');
+
+    if (dpEl) dpEl.textContent = formatRupiah(dp);
+    if (sisaEl) sisaEl.textContent = formatRupiah(sisa);
+  };
+
+  select.addEventListener('change', updateCalc);
+  updateCalc();
+}
+
+// 3. Fetch & Initialize Products Catalog
 async function initCatalogFeed() {
   const grid = document.getElementById('catalogProductsGrid');
   if (!grid) return;
@@ -41,7 +157,7 @@ async function initCatalogFeed() {
     console.warn('API lookup fallback:', err);
   }
 
-  // Fallback high-fidelity sample data if API is loading or offline
+  // Fallback high-fidelity sample data if API is offline
   if (catalogProducts.length === 0) {
     catalogProducts = [
       { id_produk: 1, nama_produk: "Busana Tari Jaipong Sutra", kategori: "Busana Tari", harga_sewa: 150000, kualitas: "Grade A", stok_siap: 3, foto_url: "/uploads/produk/prod_1_1795514255.png" },
@@ -59,7 +175,7 @@ async function initCatalogFeed() {
   populateDialogProductSelect();
 }
 
-// 2. Render Products into Shadcn Card Grid
+// 4. Render Products into Shadcn Card Grid
 function renderCatalog() {
   const grid = document.getElementById('catalogProductsGrid');
   const counterEl = document.getElementById('catalogItemCounter');
@@ -83,15 +199,15 @@ function renderCatalog() {
   });
 
   if (counterEl) {
-    counterEl.textContent = `Menampilkan ${filtered.length} busana`;
+    counterEl.textContent = `Menampilkan ${filtered.length} busana siap pakai`;
   }
 
   if (filtered.length === 0) {
     grid.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; border-radius: 12px; border: 1px dashed var(--border-color); background: #ffffff;">
-        <p style="margin: 0; font-size: 14px; color: var(--text-muted); font-weight: 500;">
-          Tidak ada koleksi busana yang sesuai dengan pencarian atau kategori ini.
-        </p>
+      <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; border-radius: 16px; border: 1px dashed var(--border-color); background: #ffffff;">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="1.8" style="margin-bottom: 12px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <p style="margin: 0; font-size: 15px; color: var(--text-main); font-weight: 600;">Tidak ada busana yang cocok</p>
+        <p style="margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted);">Coba ubah kata kunci atau pilih tab kategori lainnya.</p>
       </div>
     `;
     return;
@@ -99,7 +215,7 @@ function renderCatalog() {
 
   grid.innerHTML = filtered.map(item => {
     const isReady = (item.stok_siap || 0) > 0;
-    const badgeText = isReady ? `${item.stok_siap} Unit Siap` : 'Disewa';
+    const badgeText = isReady ? `● ${item.stok_siap} Unit Siap` : 'Disewa';
     const badgeClass = isReady ? 'ready' : '';
 
     return `
@@ -107,18 +223,18 @@ function renderCatalog() {
         <div class="product-image-ratio">
           ${item.foto_url
             ? `<img src="${item.foto_url}" alt="${item.nama_produk}" loading="lazy">`
-            : `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
+            : `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
           }
           <span class="product-badge-float ${badgeClass}">${badgeText}</span>
         </div>
         <div class="product-content-body">
-          <span class="product-cat-label">${item.kategori || 'Busana Sanggara'}</span>
+          <span class="product-cat-label">${item.kategori || 'Koleksi Sanggara'}</span>
           <h4 class="product-card-title" title="${item.nama_produk}">${item.nama_produk}</h4>
           <span class="product-grade-muted">Kualitas: ${item.kualitas || 'Grade A'}</span>
           <div class="product-card-footer">
             <span class="product-price-val">${formatRupiah(item.harga_sewa)}<span style="font-size: 11px; font-weight: 500; color: #71717a;">/hari</span></span>
             <button type="button" class="btn-card-book" onclick="openBookingDialog(${item.id_produk})">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
               <span>Booking</span>
             </button>
           </div>
@@ -128,7 +244,7 @@ function renderCatalog() {
   }).join('');
 }
 
-// 3. Shadcn Segmented Tabs & Search Binding
+// 5. Tabs & Search Binding
 function initTabsAndSearch() {
   const tabs = document.querySelectorAll('.shadcn-tab-trigger');
   tabs.forEach(tab => {
@@ -148,7 +264,7 @@ function initTabsAndSearch() {
   }
 }
 
-// 4. Shadcn Collapsible Accordion (FAQ)
+// 6. Accordion Binding
 function initAccordions() {
   const triggers = document.querySelectorAll('.shadcn-accordion-trigger');
   triggers.forEach(trig => {
@@ -166,7 +282,7 @@ function initAccordions() {
   });
 }
 
-// 5. Payment Radio Cards Selection
+// 7. Payment Radio Cards Selection
 function initPaymentRadioCards() {
   const cards = document.querySelectorAll('.radio-card-item');
   cards.forEach(card => {
@@ -182,7 +298,7 @@ function initPaymentRadioCards() {
   });
 }
 
-// 6. Booking Dialog (Modal) Operations
+// 8. Booking Dialog Operations
 function populateDialogProductSelect() {
   const select = document.getElementById('dialogProductSelect');
   if (!select) return;
@@ -204,8 +320,6 @@ function openBookingDialog(productId = null) {
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const nextDay = new Date(tomorrow);
-  nextDay.setDate(nextDay.getDate() + 1);
 
   const toYmd = d => d.toISOString().split('T')[0];
   const pakaiInput = document.getElementById('dialogTglPakai');
@@ -248,7 +362,7 @@ function calculateDialogPrice() {
   if (totalEl) totalEl.textContent = formatRupiah(payable);
 }
 
-// 7. Submit via WhatsApp Dispatch
+// 9. Dispatch to WhatsApp
 function submitBookingDialog(e) {
   e.preventDefault();
 
