@@ -36,3 +36,22 @@ Artisan::command('notifikasi:cek-jadwal', function () {
     $bData = $broadcastRes->getData(true);
     $this->comment("Status Firebase FCM: " . ($bData['message'] ?? 'OK'));
 })->purpose('Cek jadwal pengambilan dan pengembalian barang hari ini dan kirim notifikasi Firebase');
+
+Artisan::command('notifikasi:test {judul=Tes Notifikasi Sanggara} {pesan=Ini adalah pesan pengujian pop-up Windows saat peramban diminimalkan.}', function ($judul, $pesan) {
+    $this->info("Mengirim push notifikasi uji coba ke seluruh perangkat terdaftar...");
+    $controller = new \App\Http\Controllers\Api\NotifikasiController();
+    $pushReq = new \Illuminate\Http\Request([
+        'judul' => $judul,
+        'pesan' => $pesan,
+        'tipe' => 'uji_coba',
+        'url' => '/dashboard',
+    ]);
+    $res = $controller->kirimPushNotifikasi($pushReq);
+    $data = $res->getData(true);
+    if (($data['status'] ?? '') === 'success') {
+        $this->info("✅ " . ($data['message'] ?? 'Berhasil dikirim!'));
+    } else {
+        $this->warn("⚠️ Status: " . ($data['message'] ?? 'Periksa konfigurasi.'));
+    }
+})->purpose('Kirim pesan push notifikasi kustom untuk menguji pop-up desktop saat peramban diminimalkan');
+
