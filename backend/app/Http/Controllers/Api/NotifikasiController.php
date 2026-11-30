@@ -206,7 +206,7 @@ class NotifikasiController extends Controller
     }
 
     /**
-     * Mengirim Push Notification menggunakan Firebase Cloud Messaging (FCM)
+     * Mengirim Push Notification menggunakan Firebase Cloud Messaging (Mendukung HTTP v1 & Legacy)
      */
     public function kirimPushNotifikasi(Request $request)
     {
@@ -217,8 +217,7 @@ class NotifikasiController extends Controller
             'url' => 'nullable|string',
         ]);
 
-        $serverKey = env('FIREBASE_SERVER_KEY');
-        $tokens = FcmToken::pluck('token')->toArray();
+        $tokens = FcmToken::pluck('token')->unique()->toArray();
 
         if (empty($tokens)) {
             return response()->json([
@@ -227,15 +226,113 @@ class NotifikasiController extends Controller
             ]);
         }
 
-        if (empty($serverKey)) {
-            return response()->json([
-                'status' => 'simulated',
-                'message' => 'Token terdaftar, tetapi FIREBASE_SERVER_KEY belum diisi di backend .env. Notifikasi web native browser tetap aktif.',
-                'registered_tokens_count' => count($tokens),
-            ]);
+        // 1. Cek Service Account JSON untuk HTTP v1 (Metode Resmi & Modern)
+        $serviceAccountPath = base_path('firebase-service-account.json');
+        if (!file_exists($serviceAccountPath)) {
+            $serviceAccountPath = base_path('firebase-service-account.json.json');
+        }
+        if (!file_exists($serviceAccountPath)) {
+            $serviceAccountPath = storage_path('app/firebase-service-account.json');
         }
 
-        // Kirim via Firebase Cloud Messaging Legacy HTTP API
+        if (file_exists($serviceAccountPath)) {
+            return $this->kirimViaFcmHttpV1($serviceAccountPath, $tokens, $validated);
+        }
+
+        // 2. Fallback: Cek FIREBASE_SERVER_KEY (Legacy)
+        $serverKey = env('FIREBASE_SERVER_KEY');
+        if (!empty($serverKey)) {
+            return $this->kirimViaFcmLegacy($serverKey, $tokens, $validated);
+        }
+
+        return response()->json([
+            'status' => 'simulated',
+            'message' => 'Token terdaftar di database (' . count($tokens) . ' perangkat), tetapi file firebase-service-account.json belum dimasukkan ke folder backend. Notifikasi in-app tetap aktif.',
+            'registered_tokens_count' => count($tokens),
+        ]);
+    }
+
+    /**
+     * Kirim FCM via HTTP v1 API (Metode Modern Google)
+     */
+    private function kirimViaFcmHttpV1(string $serviceAccountPath, array $tokens, array $validated)
+    {
+        try {
+            $json = json_decode(file_get_contents($serviceAccountPath), true);
+            $projectId = $json['project_id'] ?? env('FIREBASE_PROJECT_ID', 'sanggara-app');
+            $accessToken = $this->getGoogleAccessToken($json);
+
+            if (!$accessToken) {
+                throw new \Exception('Gagal membuat Access Token dari file Service Account.');
+            }
+
+            $successCount = 0;
+            $failCount = 0;
+
+            foreach ($tokens as $t) {
+                $payload = [
+                    'message' => [
+                        'token' => $t,
+                        'notification' => [
+                            'title' => $validated['judul'],
+                            'body' => $validated['pesan'],
+                        ],
+                        'webpush' => [
+                            'headers' => [
+                                'Urgency' => 'high',
+                            ],
+                            'notification' => [
+                                'title' => $validated['judul'],
+                                'body' => $validated['pesan'],
+                                'icon' => '/image/logo.png',
+                                'badge' => '/image/logo.png',
+                                'requireInteraction' => true,
+                            ],
+                            'fcm_options' => [
+                                'link' => $validated['url'] ?? '/pages/booking-tabel.html',
+                            ],
+                        ],
+                        'data' => [
+                            'title' => $validated['judul'],
+                            'body' => $validated['pesan'],
+                            'url' => $validated['url'] ?? '/pages/booking-tabel.html',
+                        ],
+                    ],
+                ];
+
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $accessToken,
+                    'Content-Type' => 'application/json',
+                ])->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", $payload);
+
+                if ($response->successful()) {
+                    $successCount++;
+                } else {
+                    $failCount++;
+                    Log::warning('FCM HTTP v1 single send error:', ['token' => $t, 'resp' => $response->json()]);
+                }
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => "Push notifikasi Firebase HTTP v1 berhasil dikirim ke {$successCount} perangkat!",
+                'success_count' => $successCount,
+                'fail_count' => $failCount,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('FCM HTTP v1 error: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal mengirim via FCM HTTP v1: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Kirim FCM via Legacy HTTP API
+     */
+    private function kirimViaFcmLegacy(string $serverKey, array $tokens, array $validated)
+    {
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'key=' . $serverKey,
@@ -266,6 +363,41 @@ class NotifikasiController extends Controller
                 'message' => 'Gagal mengirim push notifikasi: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Membuat Google OAuth2 Access Token dari Service Account JSON menggunakan JWT RSA-SHA256
+     */
+    private function getGoogleAccessToken(array $sa)
+    {
+        $clientEmail = $sa['client_email'] ?? null;
+        $privateKey = $sa['private_key'] ?? null;
+
+        if (!$clientEmail || !$privateKey) return null;
+
+        $header = rtrim(strtr(base64_encode(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])), '+/', '-_'), '=');
+        $now = time();
+        $claim = [
+            'iss' => $clientEmail,
+            'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+            'aud' => 'https://oauth2.googleapis.com/token',
+            'exp' => $now + 3600,
+            'iat' => $now,
+        ];
+        $payload = rtrim(strtr(base64_encode(json_encode($claim)), '+/', '-_'), '=');
+
+        $sig = '';
+        if (!openssl_sign("{$header}.{$payload}", $sig, $privateKey, OPENSSL_ALGO_SHA256)) {
+            return null;
+        }
+        $signedJwt = "{$header}.{$payload}." . rtrim(strtr(base64_encode($sig), '+/', '-_'), '=');
+
+        $resp = Http::asForm()->post('https://oauth2.googleapis.com/token', [
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion' => $signedJwt,
+        ]);
+
+        return $resp->json('access_token');
     }
 
     /**

@@ -10,6 +10,10 @@ backend/storage/framework/cache/data/*
 backend/storage/framework/sessions/*
 backend/storage/framework/views/*
 
+# Firebase Service Account Secret Keys
+*firebase-service-account*.json
+backend/firebase-service-account*.json
+
 # OS & Editor
 .DS_Store
 Thumbs.db

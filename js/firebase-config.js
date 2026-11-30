@@ -11,14 +11,14 @@
  */
 
 const SANGGARA_FIREBASE_CONFIG = {
-  apiKey: "AIzaSy_SANGGARA_DUMMY_KEY_REPLACE_ME",
-  authDomain: "sanggara-project.firebaseapp.com",
-  projectId: "sanggara-project",
-  storageBucket: "sanggara-project.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef123456",
+  apiKey: "AIzaSyBb_5LmJysEFU7SL1AGRg_hzMqbkkzN5Zo",
+  authDomain: "sanggara-app.firebaseapp.com",
+  projectId: "sanggara-app",
+  storageBucket: "sanggara-app.firebasestorage.app",
+  messagingSenderId: "608798520914",
+  appId: "1:608798520914:web:af90abfb2ac4444a78918b",
   // VAPID Key untuk Web Push:
-  vapidKey: "BEl_REPLACE_WITH_YOUR_FIREBASE_VAPID_PUBLIC_KEY"
+  vapidKey: "BGp69Qpk27Q5lIwUdaJQXHtBq2DwwtfS2U7eu5mHrl-PxRv8SfHh9UeQUEl4Mf1RdfPhB7n2Pne1_UxfRU2ad5o"
 };
 
 const FirebaseNotificationManager = {
@@ -32,6 +32,26 @@ const FirebaseNotificationManager = {
    */
   isConfigured() {
     return this.config.apiKey && !this.config.apiKey.includes('REPLACE_ME');
+  },
+
+  /**
+   * Muat library Firebase SDK secara dinamis jika belum ada di HTML
+   */
+  async loadFirebaseScripts() {
+    if (typeof firebase !== 'undefined') return true;
+    return new Promise((resolve) => {
+      const s1 = document.createElement('script');
+      s1.src = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js';
+      s1.onload = () => {
+        const s2 = document.createElement('script');
+        s2.src = 'https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js';
+        s2.onload = () => resolve(true);
+        s2.onerror = () => resolve(false);
+        document.head.appendChild(s2);
+      };
+      s1.onerror = () => resolve(false);
+      document.head.appendChild(s1);
+    });
   },
 
   /**
@@ -50,7 +70,9 @@ const FirebaseNotificationManager = {
       }
     }
 
-    // 2. Inisialisasi Firebase App jika library firebase sudah dimuat
+    // 2. Muat SDK Firebase dan inisialisasi
+    await this.loadFirebaseScripts();
+
     if (typeof firebase !== 'undefined' && this.isConfigured()) {
       try {
         if (!firebase.apps.length) {
@@ -86,14 +108,28 @@ const FirebaseNotificationManager = {
 
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      console.warn('[Firebase] Izin notifikasi ditolak oleh pengguna.');
+      alert('Izin notifikasi tidak diberikan atau ditolak di browser. Silakan aktifkan izin notifikasi pada ikon gembok di bilah URL browser.');
       return null;
     }
 
     console.log('[Firebase] Izin notifikasi diberikan.');
 
+    // Tampilkan notifikasi konfirmasi langsung di Windows/Desktop
+    this.tampilkanNotifikasiBrowser(
+      'Sanggara: Notifikasi Desktop Aktif',
+      'Pemberitahuan jadwal pengambilan dan pengembalian barang berhasil diaktifkan!',
+      '/pages/dashboard.html'
+    );
+
+    // Cek kelengkapan apiKey Firebase
+    if (!this.isConfigured()) {
+      alert('Izin notifikasi browser BERHASIL diizinkan!\n\nCatatan Penting:\nBaris apiKey di js/firebase-config.js masih berisi dummy. Agar push notifikasi otomatis dari backend Firebase bisa masuk, silakan masukkan apiKey asli dari Firebase Console.');
+      return 'browser_native_allowed';
+    }
+
     // Jika Firebase Messaging siap dan terkonfigurasi
-    if (this.messaging && this.isConfigured()) {
+    await this.init();
+    if (this.messaging) {
       try {
         const currentToken = await this.messaging.getToken({
           vapidKey: this.config.vapidKey
@@ -103,14 +139,15 @@ const FirebaseNotificationManager = {
           this.fcmToken = currentToken;
           console.log('[Firebase] FCM Device Token didapatkan:', currentToken);
           await this.simpanTokenKeServer(currentToken);
+          alert('Selamat! Perangkat Anda berhasil terdaftar ke Firebase Cloud Messaging.\nToken FCM tersimpan di server.');
           return currentToken;
         }
       } catch (err) {
         console.warn('[Firebase] Gagal mengambil token FCM:', err);
+        alert('Gagal mengambil token FCM dari Firebase: ' + err.message + '\nPastikan apiKey dan VAPID Key sesuai dengan proyek Firebase.');
       }
     }
 
-    // Fallback: Catat izin browser aktif
     return 'browser_native_allowed';
   },
 
@@ -148,7 +185,7 @@ const FirebaseNotificationManager = {
           badge: '/image/logo.png',
         });
 
-        notif.onclick = function() {
+        notif.onclick = function () {
           window.focus();
           window.location.href = url;
           notif.close();
