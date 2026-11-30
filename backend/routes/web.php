@@ -9,9 +9,12 @@ use App\Http\Controllers\AuthController;
 |--------------------------------------------------------------------------
 */
 
-// Halaman Login & Otentikasi
-Route::get('/', [AuthController::class, 'showLoginForm'])->name('login');
-Route::get('/login', [AuthController::class, 'showLoginForm']);
+// Halaman Utama: Landing Page SANGGARA
+Route::get('/', function () { return view('landing'); })->name('home');
+Route::get('/landing', function () { return view('landing'); });
+
+// Halaman Login & Otentikasi Admin/Kasir
+Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 
