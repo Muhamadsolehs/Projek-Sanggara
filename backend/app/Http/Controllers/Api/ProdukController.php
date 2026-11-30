@@ -270,6 +270,48 @@ class ProdukController extends Controller
         }
     }
 
+    public function getAllUnits(Request $request)
+    {
+        try {
+            $query = UnitProduk::with(['produk.kategori']);
+
+            if ($request->filled('id_produk')) {
+                $query->where('id_produk', $request->id_produk);
+            }
+
+            if ($request->filled('status') && $request->status !== 'all') {
+                $query->where('status', $request->status);
+            }
+
+            if ($request->filled('kondisi') && $request->kondisi !== 'all') {
+                $query->where('kondisi', $request->kondisi);
+            }
+
+            if ($request->filled('search')) {
+                $s = trim($request->search);
+                $query->where(function ($q) use ($s) {
+                    $q->where('kode_unit', 'like', "%{$s}%")
+                      ->orWhere('nama_unit', 'like', "%{$s}%")
+                      ->orWhere('detail_spesifikasi', 'like', "%{$s}%")
+                      ->orWhereHas('produk', function ($qp) use ($s) {
+                          $qp->where('nama_produk', 'like', "%{$s}%")
+                             ->orWhere('kode_produk', 'like', "%{$s}%");
+                      });
+                });
+            }
+
+            $units = $query->orderBy('id_produk')->orderBy('nomor_unit')->get();
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $units,
+                'total' => $units->count(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
     public function getUnits($id)
     {
         try {

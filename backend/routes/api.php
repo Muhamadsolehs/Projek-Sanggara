@@ -52,6 +52,7 @@ Route::delete('/booking/{id}', [BookingController::class, 'destroy']);
 Route::get('/pesanan', [BookingController::class, 'pesanan']);
 
 // Unit Produk / Barang
+Route::get('/units', [ProdukController::class, 'getAllUnits']);
 Route::get('/produk/{id}/units', [ProdukController::class, 'getUnits']);
 Route::post('/produk/{id}/units', [ProdukController::class, 'storeUnit']);
 Route::put('/units/{id}', [ProdukController::class, 'updateUnit']);

@@ -148,6 +148,16 @@ const SanggaraAPI = {
     return result;
   },
 
+  async getAllUnits(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    const url = `${this.baseUrl}/units${qs ? '?' + qs : ''}`;
+    const res = await fetch(url, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('Gagal memuat data unit');
+    return await res.json();
+  },
+
   async getProdukUnits(id) {
     const res = await fetch(`${this.baseUrl}/produk/${id}/units`, {
       headers: { 'Accept': 'application/json' }
