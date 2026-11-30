@@ -35,9 +35,46 @@ class KasirController extends Controller
                       ->orWhere('kode_produk', 'like', "%{$request->q}%");
             }
 
-            $produk = $query->get()->map(function ($p) {
-                $availableUnits = $p->units->where('status', 'tersedia')->values();
+            // Parameter tanggal sewa dari kasir (opsional)
+            $tglPakai = $request->query('tgl_pakai');
+            $tglAmbil = $request->query('tgl_ambil');
+            $tglKembali = $request->query('tgl_kembali');
+
+            if ($tglPakai && !$tglAmbil) {
+                $c = \Carbon\Carbon::parse($tglPakai);
+                $tglAmbil = (clone $c)->subDay()->toDateString();
+                $tglKembali = (clone $c)->addDay()->toDateString();
+            }
+
+            // Ambil ID unit yang sudah dibooking pada rentang tanggal tersebut
+            $bookedUnitIds = [];
+            if ($tglAmbil && $tglKembali) {
+                $bookedUnitIds = DB::table('detail_booking')
+                    ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
+                    ->whereIn('booking.status_sewa', ['booking', 'diambil'])
+                    ->where('booking.tgl_ambil', '<=', $tglKembali)
+                    ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
+                    ->whereNotNull('detail_booking.id_unit')
+                    ->pluck('detail_booking.id_unit')
+                    ->toArray();
+            }
+
+            $produk = $query->get()->map(function ($p) use ($bookedUnitIds, $tglAmbil) {
                 $allUnits = $p->units->values();
+
+                // Unit yang siap disewa:
+                // 1. Kondisi fisiknya tidak rusak, hilang, atau dalam perawatan
+                // 2. Jika tanggal dipilih: unit tidak sedang dibooking pada rentang tanggal tersebut
+                $availableUnits = $allUnits->filter(function ($u) use ($bookedUnitIds, $tglAmbil) {
+                    if (in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan'])) {
+                        return false;
+                    }
+                    if ($tglAmbil) {
+                        return !in_array($u->id_unit, $bookedUnitIds);
+                    }
+                    return $u->status === 'tersedia';
+                })->values();
+
                 $stokSiap = $availableUnits->count();
                 $stokTotal = $allUnits->where('status', '!=', 'hilang')->count();
 
@@ -54,7 +91,9 @@ class KasirController extends Controller
                     'foto_url' => $p->foto_url,
                     'foto_produk' => $p->foto_produk,
                     'status' => $stokSiap > 0 ? 'tersedia' : 'habis',
-                    'units' => $allUnits->map(function ($u) {
+                    'units' => $allUnits->map(function ($u) use ($bookedUnitIds, $tglAmbil) {
+                        $isDamaged = in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan']);
+                        $isBooked = $tglAmbil ? in_array($u->id_unit, $bookedUnitIds) : ($u->status === 'disewa');
                         return [
                             'id_unit' => $u->id_unit,
                             'nomor_unit' => $u->nomor_unit,
@@ -62,7 +101,8 @@ class KasirController extends Controller
                             'nama_unit' => $u->nama_unit,
                             'detail_spesifikasi' => $u->detail_spesifikasi,
                             'kondisi' => $u->kondisi,
-                            'status' => $u->status,
+                            'status' => $isDamaged ? $u->status : ($isBooked ? 'dibooking' : 'tersedia'),
+                            'is_available' => !$isDamaged && !$isBooked,
                         ];
                     }),
                     'available_units' => $availableUnits->map(function ($u) {
@@ -73,7 +113,7 @@ class KasirController extends Controller
                             'nama_unit' => $u->nama_unit,
                             'detail_spesifikasi' => $u->detail_spesifikasi,
                             'kondisi' => $u->kondisi,
-                            'status' => $u->status,
+                            'status' => 'tersedia',
                         ];
                     }),
                 ];
@@ -128,27 +168,65 @@ class KasirController extends Controller
             foreach ($request->items as $item) {
                 $produk = Produk::with('units')->findOrFail($item['id_produk']);
 
-                // Cari unit yang dipilih atau unit pertama yang tersedia
+                // 1. Jika kasir memilih unit spesifik (misal Unit 1 atau Unit 2):
                 $unit = null;
                 if (!empty($item['id_unit'])) {
                     $unit = UnitProduk::where('id_produk', $produk->id_produk)
                         ->where('id_unit', $item['id_unit'])
                         ->first();
-                    if (!$unit || $unit->status !== 'tersedia') {
-                        throw new \Exception("Unit '" . ($unit ? $unit->nama_unit : 'Pilihan') . "' untuk item '{$produk->nama_produk}' sedang tidak tersedia / sudah dibooking.");
+
+                    if (!$unit) {
+                        throw new \Exception("Unit yang dipilih untuk item '{$produk->nama_produk}' tidak ditemukan.");
+                    }
+
+                    if (in_array(strtolower($unit->status), ['rusak', 'hilang', 'perawatan'])) {
+                        throw new \Exception("Unit '{$unit->nama_unit}' ({$produk->nama_produk}) sedang dalam kondisi '{$unit->status}' dan tidak dapat disewa.");
+                    }
+
+                    // CEK APAKAH UNIT INI BENTROK PADA TANGGAL INI DENGAN BOOKING LAIN:
+                    $bentrokBooking = DB::table('detail_booking')
+                        ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
+                        ->where('detail_booking.id_unit', $unit->id_unit)
+                        ->whereIn('booking.status_sewa', ['booking', 'diambil'])
+                        ->where('booking.tgl_ambil', '<=', $tglKembali)
+                        ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
+                        ->select('booking.no_booking', 'booking.tgl_ambil', 'booking.tgl_kembali_rencana')
+                        ->first();
+
+                    if ($bentrokBooking) {
+                        $tAmbilFmt = date('d/m/Y', strtotime($bentrokBooking->tgl_ambil));
+                        $tKembaliFmt = date('d/m/Y', strtotime($bentrokBooking->tgl_kembali_rencana));
+                        throw new \Exception("Unit '{$unit->nama_unit}' pada '{$produk->nama_produk}' sudah dibooking pada jadwal #{$bentrokBooking->no_booking} ({$tAmbilFmt} s/d {$tKembaliFmt}). Anda tetap bisa memilih unit lain dari produk ini atau busana berbeda.");
                     }
                 } else {
+                    // 2. Jika kasir tidak memilih unit spesifik, cari unit yang bebas di rentang tanggal ini:
+                    $bookedUnits = DB::table('detail_booking')
+                        ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
+                        ->whereIn('booking.status_sewa', ['booking', 'diambil'])
+                        ->where('booking.tgl_ambil', '<=', $tglKembali)
+                        ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
+                        ->where('detail_booking.id_produk', $produk->id_produk)
+                        ->whereNotNull('detail_booking.id_unit')
+                        ->pluck('detail_booking.id_unit')
+                        ->toArray();
+
                     $unit = UnitProduk::where('id_produk', $produk->id_produk)
-                        ->where('status', 'tersedia')
+                        ->whereNotIn('status', ['rusak', 'hilang', 'perawatan'])
+                        ->whereNotIn('id_unit', $bookedUnits)
+                        ->orderBy('nomor_unit')
                         ->first();
+
                     if (!$unit) {
-                        throw new \Exception("Item '{$produk->nama_produk}' tidak memiliki unit yang tersedia saat ini.");
+                        throw new \Exception("Semua unit untuk item '{$produk->nama_produk}' sudah dibooking pada rentang tanggal tersebut. Anda dapat memilih busana lain.");
                     }
                 }
 
-                // Kunci unit menjadi disewa
-                $unit->status = 'disewa';
-                $unit->save();
+                // Tandai unit disewa jika tanggal sewa mencakup hari ini
+                $today = now()->toDateString();
+                if ($today >= $tglAmbil && $today <= $tglKembali) {
+                    $unit->status = 'disewa';
+                    $unit->save();
+                }
 
                 $itemSubtotal = $produk->harga_sewa;
                 $subtotal += $itemSubtotal;

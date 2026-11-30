@@ -1287,16 +1287,19 @@
         const booking = cachedBookedDates[dateKey];
 
         if (booking) {
-          // Tanggal sudah dibooking: OTOMATIS DISABLE & WARNAI (Ambil/Pakai/Kembali)
+          // Tanggal memiliki booking aktif: TETAP BISA DIKLIK untuk booking unit/produk lain
           cell.className = `cal-day-cell booked booked-${booking.type}`;
-          cell.title = `${booking.type_label}: ${booking.customer} (${booking.produk})`;
+          cell.title = `${booking.type_label}: ${booking.customer} (${booking.produk}) - Klik untuk pilih tanggal ini`;
+          if (selectedBookingDate === dateKey) {
+            cell.classList.add('selected');
+          }
 
           cell.onclick = (e) => {
             e.stopPropagation();
-            onBookedDateClick(dateKey, booking);
+            onDateSelected(dateKey, day, booking);
           };
         } else {
-          // Tanggal tersedia untuk disewa
+          // Tanggal tersedia penuh
           cell.className = 'cal-day-cell available';
           if (selectedBookingDate === dateKey) {
             cell.classList.add('selected');
@@ -1304,7 +1307,7 @@
 
           cell.onclick = (e) => {
             e.stopPropagation();
-            onAvailableDateClick(dateKey, day);
+            onDateSelected(dateKey, day, null);
           };
         }
 
@@ -1322,35 +1325,21 @@
       }
     }
 
-    function onBookedDateClick(dateKey, booking) {
-      // Update Info Card with details of this booking
-      const titleEl = document.getElementById('calInfoTitle');
-      const subEl = document.getElementById('calInfoSub');
-      const badgeEl = document.getElementById('calInfoBadge');
-
-      if (titleEl) titleEl.textContent = booking.info_title || `${booking.day} ${MONTH_SHORT_ID[calActiveMonth]} • Booking Aktif`;
-      if (subEl) subEl.textContent = booking.info_sub || `Peminjam: ${booking.customer}`;
-      if (badgeEl) badgeEl.textContent = booking.badge || 'Booking';
-
-      // Tampilkan notifikasi peringatan bahwa tanggal telah terbooking
-      const warning = document.getElementById('calBookedWarning');
-      const warningTxt = document.getElementById('calBookedWarningText');
-      if (warning && warningTxt) {
-        warningTxt.textContent = `Tanggal ${booking.day} ${MONTH_NAMES_ID[calActiveMonth]} telah dibooking (${booking.customer}) & tidak dapat dipilih`;
-        warning.style.display = 'flex';
-
-        clearTimeout(window._calWarnTimeout);
-        window._calWarnTimeout = setTimeout(() => {
-          warning.style.display = 'none';
-        }, 3000);
-      }
-    }
-
-    function onAvailableDateClick(dateKey, day) {
+    async function onDateSelected(dateKey, day, booking) {
       selectedBookingDate = dateKey;
       const baseDate = new Date(dateKey + 'T00:00:00');
       const dAmbil = new Date(baseDate); dAmbil.setDate(dAmbil.getDate() - 1);
       const dKembali = new Date(baseDate); dKembali.setDate(dKembali.getDate() + 1);
+
+      const toYmd = dt => {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      };
+
+      const dAmbilStr = toYmd(dAmbil);
+      const dKembaliStr = toYmd(dKembali);
 
       const formattedDate = `${day} ${MONTH_NAMES_ID[calActiveMonth]} ${calActiveYear} (Pakai 1 Hari)`;
 
@@ -1363,19 +1352,88 @@
       const subEl = document.getElementById('calInfoSub');
       const badgeEl = document.getElementById('calInfoBadge');
 
-      if (titleEl) titleEl.textContent = `${day} ${MONTH_SHORT_ID[calActiveMonth]} • Hari Pakai (1 Hari)`;
-      if (subEl) subEl.textContent = `Ambil: ${dAmbil.getDate()} ${MONTH_SHORT_ID[dAmbil.getMonth()]} • Kembali: ${dKembali.getDate()} ${MONTH_SHORT_ID[dKembali.getMonth()]}`;
-      if (badgeEl) badgeEl.textContent = 'Tersedia';
-
       const warning = document.getElementById('calBookedWarning');
-      if (warning) warning.style.display = 'none';
+      const warningTxt = document.getElementById('calBookedWarningText');
+
+      if (booking) {
+        if (titleEl) titleEl.textContent = `${day} ${MONTH_SHORT_ID[calActiveMonth]} • Tanggal Dipilih`;
+        if (subEl) subEl.textContent = `Ada booking: ${booking.customer} (${booking.produk}). Unit lain & busana berbeda tetap dapat Anda booking!`;
+        if (badgeEl) {
+          badgeEl.textContent = 'Bisa Booking';
+          badgeEl.style.background = '#dcfce7';
+          badgeEl.style.color = '#15803d';
+        }
+
+        if (warning && warningTxt) {
+          warning.style.background = '#ecfdf5';
+          warning.style.border = '1px solid #a7f3d0';
+          warning.style.color = '#065f46';
+          warningTxt.textContent = `Tanggal ${day} ${MONTH_NAMES_ID[calActiveMonth]} dipilih. Unit yang bebas dan busana berbeda tetap dapat dibooking!`;
+          warning.style.display = 'flex';
+        }
+      } else {
+        if (titleEl) titleEl.textContent = `${day} ${MONTH_SHORT_ID[calActiveMonth]} • Hari Pakai (1 Hari)`;
+        if (subEl) subEl.textContent = `Ambil: ${dAmbil.getDate()} ${MONTH_SHORT_ID[dAmbil.getMonth()]} • Kembali: ${dKembali.getDate()} ${MONTH_SHORT_ID[dKembali.getMonth()]}`;
+        if (badgeEl) {
+          badgeEl.textContent = 'Tersedia Penuh';
+          badgeEl.style.background = '#dcfce7';
+          badgeEl.style.color = '#15803d';
+        }
+        if (warning) warning.style.display = 'none';
+      }
 
       renderCalendarDays();
+
+      // Refresh ketersediaan unit katalog produk secara real-time berdasarkan tanggal sewa
+      await fetchKasirProductsForDate(dAmbilStr, dKembaliStr, dateKey);
 
       // Tutup kalender dengan transisi halus
       setTimeout(() => {
         closeKasirCalendar();
-      }, 250);
+      }, 350);
+    }
+
+    async function fetchKasirProductsForDate(tglAmbil, tglKembali, tglPakai) {
+      try {
+        const res = await SanggaraAPI.getKasirProduk({
+          tgl_ambil: tglAmbil,
+          tgl_kembali: tglKembali,
+          tgl_pakai: tglPakai
+        });
+        if (res && res.status === 'success' && res.data) {
+          productsData = res.data.map(p => {
+            let catKey = 'tari';
+            const katLower = (p.kategori || '').toLowerCase();
+            if (katLower.includes('pengantin')) catKey = 'pengantin';
+            else if (katLower.includes('kebaya') || katLower.includes('wisuda')) catKey = 'kebaya';
+            else if (katLower.includes('aksesoris')) catKey = 'pengantin';
+
+            return {
+              id: p.id_produk,
+              name: p.nama_produk,
+              category: p.kategori,
+              catKey: catKey,
+              price: p.harga_sewa,
+              grade: p.kualitas,
+              stock: p.stok_siap,
+              stok_total: p.stok_total,
+              units: p.units || [],
+              available_units: p.available_units || [],
+              foto_url: p.foto_url || null,
+              status: p.status
+            };
+          });
+
+          renderCatalogGrid(productsData);
+
+          // Update unit pilihan di keranjang jika ada unit yang berubah ketersediaannya
+          if (cart.length > 0) {
+            renderCart();
+          }
+        }
+      } catch (err) {
+        console.warn('Gagal refresh ketersediaan produk per tanggal:', err);
+      }
     }
 
     function updateDefaultInfoCard() {

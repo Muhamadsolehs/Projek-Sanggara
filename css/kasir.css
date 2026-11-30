@@ -1136,9 +1136,9 @@
   transform: scale(1.04);
 }
 
-/* Booked & Disabled Dates */
+/* Booked Dates - Sekarang dapat diklik & dipilih */
 .cal-day-cell.booked {
-  cursor: not-allowed;
+  cursor: pointer;
   font-weight: 700;
   color: #ffffff;
   position: relative;
@@ -1148,6 +1148,12 @@
 .cal-day-cell.booked:hover {
   filter: brightness(0.92);
   transform: scale(1.04);
+}
+
+.cal-day-cell.booked.selected {
+  outline: 3px solid #065f46;
+  outline-offset: 1px;
+  box-shadow: 0 4px 14px rgba(6, 95, 70, 0.5);
 }
 
 .cal-day-cell.booked-ambil {

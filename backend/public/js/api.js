@@ -63,8 +63,10 @@ const SanggaraAPI = {
     return data;
   },
 
-  async getKasirProduk() {
-    const res = await fetch(`${this.baseUrl}/kasir/produk`, {
+  async getKasirProduk(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    const url = `${this.baseUrl}/kasir/produk${qs ? '?' + qs : ''}`;
+    const res = await fetch(url, {
       headers: { 'Accept': 'application/json' }
     });
     if (!res.ok) throw new Error('Gagal memuat katalog kasir');
