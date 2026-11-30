@@ -34,7 +34,6 @@
           <a href="#home" class="active">Beranda</a>
           <a href="#bento-keunggulan">Keunggulan</a>
           <a href="#katalog">Katalog Busana</a>
-          <a href="{{ url('/katalog') }}" style="color: #059669; font-weight: 700;" title="Katalog Interaktif Mode TV & Kiosk Galeri">📺 Mode TV</a>
           <a href="#faq">Syarat & FAQ</a>
           <a href="#lokasi">Kontak & Lokasi</a>
         </nav>
@@ -87,11 +86,7 @@
             </button>
             <a href="#katalog" class="btn-shadcn-outline hero-btn-secondary">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              <span>Jelajahi Koleksi</span>
-            </a>
-            <a href="{{ url('/katalog') }}" class="btn-shadcn-outline hero-btn-secondary" style="border-color: #a7f3d0; background: #ecfdf5; color: #047857;" title="Tampilan TV & Kiosk Galeri">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-              <span>Buka Mode TV Display</span>
+              <span>Jelajahi Koleksi Busana</span>
             </a>
           </div>
 

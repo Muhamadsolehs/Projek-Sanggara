@@ -13,11 +13,6 @@ use App\Http\Controllers\AuthController;
 Route::get('/', function () { return view('landing'); })->name('home');
 Route::get('/landing', function () { return view('landing'); });
 
-// Halaman Katalog Interaktif & TV Display (Digital Signage / Kiosk)
-Route::get('/katalog', function () { return view('katalog'); })->name('katalog');
-Route::get('/tv', function () { return view('katalog'); })->name('tv');
-Route::get('/display', function () { return view('katalog'); })->name('display');
-
 // Halaman Login & Otentikasi Admin/Kasir
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
