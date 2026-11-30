@@ -209,83 +209,90 @@
             </div>
 
             <!-- Visual Bar Chart -->
-            <div class="cashflow-chart-container">
+            <div class="cashflow-chart-container" id="cashflowChartContainer">
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 55px;" title="Pemasukan Jan: Rp 18jt"></div>
-                  <div class="bar bar-red" style="height: 35px;" title="Pengeluaran Jan: Rp 10jt"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Jan</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 65px;"></div>
-                  <div class="bar bar-red" style="height: 40px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Feb</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 75px;"></div>
-                  <div class="bar bar-red" style="height: 38px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Mar</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 90px;"></div>
-                  <div class="bar bar-red" style="height: 45px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Apr</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 80px;"></div>
-                  <div class="bar bar-red" style="height: 42px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Mei</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 95px;"></div>
-                  <div class="bar bar-red" style="height: 50px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Jun</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 85px;"></div>
-                  <div class="bar bar-red" style="height: 48px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Jul</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 110px;"></div>
-                  <div class="bar bar-red" style="height: 60px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Agu</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 90px;"></div>
-                  <div class="bar bar-red" style="height: 45px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Sep</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 135px;"></div>
-                  <div class="bar bar-red" style="height: 52px;"></div>
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
                 </div>
                 <span class="month-label">Okt</span>
               </div>
               <div class="chart-month-col">
                 <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 85px;"></div>
-                  <div class="bar bar-red" style="height: 40px;"></div>
+                  <div class="bar bar-green" style="height: 60px;"></div>
+                  <div class="bar bar-red" style="height: 120px;"></div>
                 </div>
                 <span class="month-label">Nov</span>
+              </div>
+              <div class="chart-month-col">
+                <div class="bars-pair">
+                  <div class="bar bar-green" style="height: 20px;"></div>
+                  <div class="bar bar-red" style="height: 20px;"></div>
+                </div>
+                <span class="month-label">Des</span>
               </div>
             </div>
 
@@ -293,18 +300,18 @@
             <div class="cashflow-metrics-row">
               <div class="metric-box">
                 <div class="metric-box-label">Kategori Terlaris</div>
-                <div class="metric-box-title">Pengantin (52%)</div>
-                <div class="metric-box-desc">Diikuti Kostum Tari</div>
+                <div class="metric-box-title" id="highlightKatTitle">Kostum Tari</div>
+                <div class="metric-box-desc" id="highlightKatDesc">Memuat data...</div>
               </div>
               <div class="metric-box">
                 <div class="metric-box-label">Pos Biaya Terbesar</div>
-                <div class="metric-box-title">Laundry (38%)</div>
-                <div class="metric-box-desc">Gaji Staf 34% • Stok</div>
+                <div class="metric-box-title" id="highlightBebanTitle">Operasional</div>
+                <div class="metric-box-desc" id="highlightBebanDesc">Memuat data...</div>
               </div>
               <div class="metric-box">
                 <div class="metric-box-label">Puncak Musim Sewa</div>
-                <div class="metric-box-title">Okt (Rp 31,2 jt)</div>
-                <div class="metric-box-desc">Surplus bersih Rp 21,4</div>
+                <div class="metric-box-title" id="highlightPuncakTitle">Bulan Berjalan</div>
+                <div class="metric-box-desc" id="highlightPuncakDesc">Memuat data...</div>
               </div>
             </div>
           </div>
@@ -405,7 +412,7 @@
       try {
         const isOnline = await SanggaraAPI.isOnline();
         if (!isOnline) {
-          console.info('Backend Laravel 13 belum aktif di http://127.0.0.1:8000. Menampilkan data template.');
+          console.info('Backend Laravel belum aktif di http://127.0.0.1:8000. Menampilkan data fallback.');
           return;
         }
 
@@ -413,54 +420,98 @@
         if (res.status === 'success' && res.data && res.data.cards) {
           const cards = res.data.cards;
 
-          // 1. Surplus Keuangan
+          // 1. Surplus Keuangan Bersih
           if (cards.surplus_keuangan) {
-            document.getElementById('dashSurplusVal').textContent = cards.surplus_keuangan.formatted;
-            const pemasukanJt = (parseFloat(cards.surplus_keuangan.total_pemasukan || 0) / 1000000).toFixed(1);
+            const sk = cards.surplus_keuangan;
+            document.getElementById('dashSurplusVal').textContent = sk.formatted;
             const footerEl = document.getElementById('dashSurplusFooter');
             if (footerEl) {
+              footerEl.className = 'stat-footer ' + (sk.is_positive ? 'success' : 'danger');
               const span = footerEl.querySelector('span');
-              if (span) span.textContent = `Margin ${cards.surplus_keuangan.margin} • Pemasukan Rp ${pemasukanJt} jt`;
+              if (span) {
+                span.textContent = `Masuk: ${sk.total_pemasukan_formatted} • Keluar: ${sk.total_pengeluaran_formatted}`;
+              }
             }
           }
 
           // 2. Transaksi Booking
           if (cards.transaksi_booking) {
-            document.getElementById('dashBookingVal').textContent = `${cards.transaksi_booking.total} Transaksi`;
+            const tb = cards.transaksi_booking;
+            document.getElementById('dashBookingVal').textContent = `${tb.total} Transaksi`;
             const footerEl = document.getElementById('dashBookingFooter');
             if (footerEl) {
               const span = footerEl.querySelector('span');
-              if (span) span.textContent = `${cards.transaksi_booking.persen_lunas} Lunas • ${cards.transaksi_booking.persen_dp} DP (25%)`;
+              if (span) span.textContent = `${tb.persen_lunas} Lunas • ${tb.persen_dp} DP (25%)`;
             }
           }
 
           // 3. Pasar Terbesar
           if (cards.pasar_terbesar) {
-            document.getElementById('dashPasarVal').textContent = cards.pasar_terbesar.nama_kecamatan;
+            const pt = cards.pasar_terbesar;
+            document.getElementById('dashPasarVal').textContent = pt.nama_kecamatan;
             const footerEl = document.getElementById('dashPasarFooter');
             if (footerEl) {
               const span = footerEl.querySelector('span');
-              if (span) span.textContent = `${cards.pasar_terbesar.total_booking} Booking (${cards.pasar_terbesar.persentase_pasar} total)`;
+              if (span) span.textContent = `${pt.total_booking} Booking (${pt.persentase_pasar} total)`;
             }
           }
 
-          // 4. Kesiapan Busana (Single Item)
+          // 4. Kesiapan Busana & Status Fisik Unit
           if (cards.kesiapan_stok) {
-            document.getElementById('dashStokVal').textContent = `${cards.kesiapan_stok.siap_sewa} / ${cards.kesiapan_stok.total_unit} Item`;
+            const ks = cards.kesiapan_stok;
+            document.getElementById('dashStokVal').textContent = `${ks.siap_sewa} / ${ks.total_unit} Unit`;
             const footerEl = document.getElementById('dashStokFooter');
             if (footerEl) {
               const span = footerEl.querySelector('span');
-              if (span) span.textContent = `${cards.kesiapan_stok.persen_siap} Siap Sewa • ${cards.kesiapan_stok.disewa} Disewa`;
+              if (span) {
+                span.textContent = `${ks.persen_siap} Siap • ${ks.disewa} Disewa • ${ks.cuci} Cuci`;
+              }
             }
+
             const badge = document.getElementById('inventoryTotalBadge');
-            if (badge) badge.textContent = `${cards.kesiapan_stok.total_unit} Item`;
+            if (badge) badge.textContent = `${ks.total_unit} Unit (${ks.total_produk} Produk)`;
 
             const segSiap = document.getElementById('segmentSiap');
-            if (segSiap) segSiap.style.width = cards.kesiapan_stok.persen_siap;
+            const segSewa = document.getElementById('segmentSewa');
+            const segCuci = document.getElementById('segmentCuci');
+            const segRusak = document.getElementById('segmentRusak');
+
+            if (segSiap) {
+              segSiap.style.width = ks.persen_siap;
+              segSiap.title = `Siap Sewa: ${ks.siap_sewa} Unit (${ks.persen_siap})`;
+            }
+            if (segSewa) {
+              segSewa.style.width = ks.persen_sewa;
+              segSewa.title = `Sedang Disewa: ${ks.disewa} Unit (${ks.persen_sewa})`;
+            }
+            if (segCuci) {
+              segCuci.style.width = ks.persen_cuci;
+              segCuci.title = `Sedang Dicuci: ${ks.cuci} Unit (${ks.persen_cuci})`;
+            }
+            if (segRusak) {
+              segRusak.style.width = ks.persen_rusak;
+              segRusak.title = `Perbaikan: ${ks.rusak} Unit (${ks.persen_rusak})`;
+            }
           }
 
-          // 5. Top 5 Kecamatan Dinamis
-          if (res.data.top_kecamatan && res.data.top_kecamatan.length > 0) {
+          // 5. Arus Kas 12 Bulan (Bar Chart Dinamis)
+          if (Array.isArray(res.data.arus_kas_12_bulan) && res.data.arus_kas_12_bulan.length > 0) {
+            const chartContainer = document.getElementById('cashflowChartContainer');
+            if (chartContainer) {
+              chartContainer.innerHTML = res.data.arus_kas_12_bulan.map(m => `
+                <div class="chart-month-col">
+                  <div class="bars-pair">
+                    <div class="bar bar-green" style="height: ${m.bar_in_height}px;" title="Pemasukan ${m.nama_bulan}: ${m.pemasukan_formatted}"></div>
+                    <div class="bar bar-red" style="height: ${m.bar_out_height}px;" title="Pengeluaran ${m.nama_bulan}: ${m.pengeluaran_formatted}"></div>
+                  </div>
+                  <span class="month-label">${m.nama_bulan}</span>
+                </div>
+              `).join('');
+            }
+          }
+
+          // 6. Top 5 Kecamatan Dinamis
+          if (Array.isArray(res.data.top_kecamatan) && res.data.top_kecamatan.length > 0) {
             const rankList = document.getElementById('topKecamatanList');
             if (rankList) {
               const maxVal = Math.max(...res.data.top_kecamatan.map(k => parseInt(k.total_booking) || 0), 1);
@@ -483,12 +534,26 @@
             }
           }
 
-          // 6. Kategori Terlaris
-          if (res.data.kategori_terlaris && res.data.kategori_terlaris.length > 0) {
-            const topKat = res.data.kategori_terlaris[0];
-            const katBox = document.querySelector('.metric-box-title');
-            if (katBox && topKat) {
-              katBox.textContent = `${topKat.nama_kategori} (${topKat.total_sewa} Sewa)`;
+          // 7. Highlights Dinamis
+          if (res.data.highlights) {
+            const h = res.data.highlights;
+            if (h.kategori_terlaris) {
+              const elT = document.getElementById('highlightKatTitle');
+              const elD = document.getElementById('highlightKatDesc');
+              if (elT) elT.textContent = h.kategori_terlaris.title;
+              if (elD) elD.textContent = h.kategori_terlaris.desc;
+            }
+            if (h.pos_biaya_terbesar) {
+              const elT = document.getElementById('highlightBebanTitle');
+              const elD = document.getElementById('highlightBebanDesc');
+              if (elT) elT.textContent = h.pos_biaya_terbesar.title;
+              if (elD) elD.textContent = h.pos_biaya_terbesar.desc;
+            }
+            if (h.puncak_musim) {
+              const elT = document.getElementById('highlightPuncakTitle');
+              const elD = document.getElementById('highlightPuncakDesc');
+              if (elT) elT.textContent = h.puncak_musim.title;
+              if (elD) elD.textContent = h.puncak_musim.desc;
             }
           }
         }

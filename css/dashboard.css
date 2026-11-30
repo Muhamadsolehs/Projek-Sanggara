@@ -142,6 +142,10 @@
   color: var(--color-primary-dark);
 }
 
+.stat-footer.danger {
+  color: #ef4444;
+}
+
 /* Middle Analytics Row */
 .analytics-row {
   display: grid;
