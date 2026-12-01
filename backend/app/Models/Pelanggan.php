@@ -16,12 +16,41 @@ class Pelanggan extends Model
         'kode_pelanggan',
         'nama_pelanggan',
         'no_telepon',
+        'no_wa_normalized',
+        'wa_verified_at',
+        'wa_notif_enabled',
         'id_kecamatan',
         'nama_kecamatan',
         'kelurahan_desa',
         'alamat_lengkap',
         'total_transaksi',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'wa_verified_at' => 'datetime',
+            'wa_notif_enabled' => 'boolean',
+        ];
+    }
+
+    /**
+     * Normalisasi nomor HP/WA Indonesia menjadi format 628xxxxxxxxx.
+     */
+    public static function normalizeWaNumber(?string $raw): string
+    {
+        $digits = preg_replace('/\D+/', '', (string)$raw);
+        if ($digits === '') {
+            return '';
+        }
+        if (str_starts_with($digits, '0')) {
+            return '62' . substr($digits, 1);
+        }
+        if (str_starts_with($digits, '8')) {
+            return '62' . $digits;
+        }
+        return $digits;
+    }
 
     public function kecamatan()
     {

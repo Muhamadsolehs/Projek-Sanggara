@@ -479,20 +479,200 @@ function populateDialogProductSelect() {
   `;
 }
 
-function openBookingDialog(productId = null) {
+// Verified Customer State (persisted in localStorage)
+let waAuthMode = 'register';
+let pendingWaPhone = '';
+let pendingWaPayload = null;
+let regDistrictsLoaded = false;
+
+const LS_CUST_TOKEN = 'sanggara_customer_token';
+const LS_CUST_PROFILE = 'sanggara_customer_profile';
+
+function getStoredCustomerToken() {
+  try { return localStorage.getItem(LS_CUST_TOKEN) || ''; } catch (e) { return ''; }
+}
+
+function getStoredCustomerProfile() {
+  try {
+    const raw = localStorage.getItem(LS_CUST_PROFILE);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function saveVerifiedCustomerSession(token, customer) {
+  try {
+    localStorage.setItem(LS_CUST_TOKEN, token);
+    localStorage.setItem(LS_CUST_PROFILE, JSON.stringify(customer));
+  } catch (e) {}
+}
+
+function clearVerifiedCustomerSession() {
+  try {
+    localStorage.removeItem(LS_CUST_TOKEN);
+    localStorage.removeItem(LS_CUST_PROFILE);
+  } catch (e) {}
+}
+
+function showDialogAlert(message, type = 'error') {
+  const box = document.getElementById('waDialogAlert');
+  if (!box) return;
+  if (!message) {
+    box.style.display = 'none';
+    box.textContent = '';
+    return;
+  }
+  box.className = `dialog-alert-box ${type === 'info' ? 'dialog-alert-info' : 'dialog-alert-error'}`;
+  box.textContent = message;
+  box.style.display = 'block';
+}
+
+function setDialogPanel(panelName) {
+  const authPanel = document.getElementById('waAuthPanel');
+  const otpPanel = document.getElementById('waOtpPanel');
+  const formPanel = document.getElementById('bookingFormPanel');
+  const successPanel = document.getElementById('bookingSuccessPanel');
+  const stepWa = document.getElementById('stepPillWa');
+  const stepBook = document.getElementById('stepPillBooking');
+
+  if (authPanel) authPanel.style.display = panelName === 'auth' ? 'block' : 'none';
+  if (otpPanel) otpPanel.style.display = panelName === 'otp' ? 'block' : 'none';
+  if (formPanel) formPanel.style.display = panelName === 'booking' ? 'block' : 'none';
+  if (successPanel) successPanel.style.display = panelName === 'success' ? 'block' : 'none';
+
+  if (stepWa && stepBook) {
+    stepWa.classList.remove('active', 'done');
+    stepBook.classList.remove('active', 'done');
+    if (panelName === 'auth' || panelName === 'otp') {
+      stepWa.classList.add('active');
+    } else if (panelName === 'booking') {
+      stepWa.classList.add('done');
+      stepBook.classList.add('active');
+    } else if (panelName === 'success') {
+      stepWa.classList.add('done');
+      stepBook.classList.add('done');
+    }
+  }
+}
+
+function switchWaAuthMode(mode) {
+  waAuthMode = mode === 'login' ? 'login' : 'register';
+  document.querySelectorAll('.wa-mode-tab').forEach(tab => {
+    tab.classList.toggle('active', tab.getAttribute('data-wa-mode') === waAuthMode);
+  });
+
+  const showRegFields = waAuthMode === 'register';
+  const nameGroup = document.getElementById('regNameGroup');
+  const regionGroup = document.getElementById('regRegionGroup');
+  const addrGroup = document.getElementById('regAddressGroup');
+  const nameInput = document.getElementById('regCustName');
+
+  if (nameGroup) nameGroup.style.display = showRegFields ? 'block' : 'none';
+  if (regionGroup) regionGroup.style.display = showRegFields ? 'grid' : 'none';
+  if (addrGroup) addrGroup.style.display = showRegFields ? 'block' : 'none';
+  if (nameInput) nameInput.required = showRegFields;
+
+  showDialogAlert('');
+}
+
+async function loadRegDistricts() {
+  if (regDistrictsLoaded) return;
+  const kecEl = document.getElementById('regCustKec');
+  if (!kecEl) return;
+
+  try {
+    const res = await fetch('/api/regions/districts?regency=3214', { headers: { 'Accept': 'application/json' } });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+        kecEl.innerHTML = json.data.map(d => `
+          <option value="${d.id}" data-name="${escapeHtmlAttr(d.name)}" ${String(d.name).toLowerCase() === 'purwakarta' ? 'selected' : ''}>
+            ${escapeHtmlAttr(d.label || ('Kec. ' + d.name))}
+          </option>
+        `).join('');
+        regDistrictsLoaded = true;
+        await onRegDistrictChange();
+      }
+    }
+  } catch (err) {
+    console.warn('Region districts fallback:', err);
+  }
+}
+
+async function onRegDistrictChange() {
+  const kecEl = document.getElementById('regCustKec');
+  const kelEl = document.getElementById('regCustKel');
+  if (!kecEl || !kelEl) return;
+
+  const districtId = kecEl.value || '3214100';
+  try {
+    const res = await fetch(`/api/regions/villages/${encodeURIComponent(districtId)}`, { headers: { 'Accept': 'application/json' } });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+        kelEl.innerHTML = json.data.map(v => `
+          <option value="${escapeHtmlAttr(v.name)}" ${String(v.name).toLowerCase() === 'nagri kaler' ? 'selected' : ''}>
+            ${escapeHtmlAttr(v.label || v.name)}
+          </option>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.warn('Region villages fallback:', err);
+  }
+}
+
+function syncDialogPickupDate() {
+  const pakaiInput = document.getElementById('dialogTglPakai');
+  const ambilInput = document.getElementById('dialogTglAmbil');
+  if (!pakaiInput || !ambilInput || !pakaiInput.value) return;
+
+  const parts = pakaiInput.value.split('-').map(Number);
+  if (parts.length !== 3) return;
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  dt.setDate(dt.getDate() - 1);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  ambilInput.value = `${y}-${m}-${d}`;
+}
+
+function hydrateVerifiedBanner(cust) {
+  const nameEl = document.getElementById('verifiedCustNameLabel');
+  const phoneEl = document.getElementById('verifiedCustPhoneLabel');
+  const notifCheck = document.getElementById('dialogWaNotifCheck');
+
+  if (nameEl) nameEl.textContent = `✓ Terverifikasi WA: ${cust.nama_pelanggan || 'Pelanggan'}`;
+  if (phoneEl) phoneEl.textContent = `${cust.no_telepon || cust.no_wa_normalized || '-'} • ${cust.nama_kecamatan || 'Purwakarta'}`;
+  if (notifCheck && typeof cust.wa_notif_enabled === 'boolean') {
+    notifCheck.checked = cust.wa_notif_enabled;
+  }
+}
+
+async function openBookingDialog(productId = null) {
   const dialog = document.getElementById('bookingDialogOverlay');
   if (!dialog) return;
+
+  showDialogAlert('');
+  loadRegDistricts();
 
   const today = new Date();
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
+  const toYmd = dt => {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
 
-  const toYmd = d => d.toISOString().split('T')[0];
   const pakaiInput = document.getElementById('dialogTglPakai');
-  const ambilInput = document.getElementById('dialogTglAmbil');
-
-  if (pakaiInput && !pakaiInput.value) pakaiInput.value = toYmd(tomorrow);
-  if (ambilInput && !ambilInput.value) ambilInput.value = toYmd(today);
+  if (pakaiInput) {
+    pakaiInput.min = toYmd(today);
+    if (!pakaiInput.value || pakaiInput.value < toYmd(today)) {
+      pakaiInput.value = toYmd(tomorrow);
+    }
+    syncDialogPickupDate();
+  }
 
   if (productId) {
     const select = document.getElementById('dialogProductSelect');
@@ -500,6 +680,33 @@ function openBookingDialog(productId = null) {
   }
 
   calculateDialogPrice();
+
+  const token = getStoredCustomerToken();
+  const cachedCust = getStoredCustomerProfile();
+
+  if (token && cachedCust) {
+    hydrateVerifiedBanner(cachedCust);
+    setDialogPanel('booking');
+    // Revalidate token silently in background
+    fetch('/api/public/customer/status', {
+      headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` }
+    }).then(r => {
+      if (!r.ok) {
+        clearVerifiedCustomerSession();
+        setDialogPanel('auth');
+      }
+      return r.json().catch(() => null);
+    }).then(json => {
+      if (json && json.status === 'success' && json.data?.customer) {
+        saveVerifiedCustomerSession(token, json.data.customer);
+        hydrateVerifiedBanner(json.data.customer);
+      }
+    }).catch(() => {});
+  } else {
+    switchWaAuthMode('register');
+    setDialogPanel('auth');
+  }
+
   dialog.classList.add('active');
   document.body.style.overflow = 'hidden';
 }
@@ -524,53 +731,316 @@ function calculateDialogPrice() {
   const payable = (paymentType === 'dp') ? Math.round(price * 0.25) : price;
 
   if (subtotalEl) subtotalEl.textContent = formatRupiah(price);
-  if (labelEl) labelEl.textContent = (paymentType === 'dp') ? 'Uang Muka (DP 25%)' : 'Pembayaran Penuh (100%)';
+  if (labelEl) labelEl.textContent = (paymentType === 'dp') ? 'Uang Muka (DP 25%):' : 'Pembayaran Penuh (100%):';
   if (totalEl) totalEl.textContent = formatRupiah(payable);
 }
 
-// 9. Dispatch to WhatsApp
-function submitBookingDialog(e) {
-  e.preventDefault();
+function renderWaOtpState(json, fallbackPhone = '') {
+  const data = json.data || {};
+  const hintEl = document.getElementById('waOtpTargetHint');
+  if (hintEl) {
+    hintEl.textContent = data.gateway_sent
+      ? `Kode OTP telah dikirim via WhatsApp ke ${data.masked_wa || fallbackPhone} (berlaku 10 menit).`
+      : `Menunggu verifikasi untuk nomor ${data.masked_wa || fallbackPhone} (berlaku 10 menit).`;
+  }
 
-  const name = document.getElementById('dialogCustName')?.value.trim();
-  const phone = document.getElementById('dialogCustPhone')?.value.trim();
-  const select = document.getElementById('dialogProductSelect');
-  const selectedOpt = select ? select.options[select.selectedIndex] : null;
-  const productName = selectedOpt ? selectedOpt.text.split('—')[0].trim() : '-';
-  const price = selectedOpt ? Number(selectedOpt.getAttribute('data-price') || 0) : 0;
+  const sandboxBanner = document.getElementById('waOtpSandboxBanner');
+  if (!sandboxBanner) return;
 
-  const tglPakai = document.getElementById('dialogTglPakai')?.value;
-  const tglAmbil = document.getElementById('dialogTglAmbil')?.value;
-  const paymentType = document.querySelector('input[name="dialogOpsiBayar"]:checked')?.value || 'dp';
-  const note = document.getElementById('dialogCustNotes')?.value.trim() || '-';
-
-  if (!name || !phone || !select?.value || !tglPakai) {
-    alert('Silakan lengkapi formulir reservasi busana.');
+  if (data.gateway_sent) {
+    sandboxBanner.style.display = 'none';
+    showDialogAlert('Kode OTP 6 digit telah dikirim ke WhatsApp Anda. Silakan cek chat masuk.', 'info');
     return;
   }
 
-  const payable = (paymentType === 'dp') ? Math.round(price * 0.25) : price;
-  const payTypeStr = (paymentType === 'dp') ? 'DP 25%' : 'LUNAS (100%)';
+  const parts = [];
+  if (data.needs_customer_chat_first && data.wa_business_link) {
+    parts.push(
+      `<strong>Aktifkan Chat WhatsApp 24 Jam:</strong> Agar Meta Cloud API dapat mengirim OTP &amp; notifikasi otomatis, kirim pesan pembuka ke <a href="${escapeHtmlAttr(data.wa_business_link)}" target="_blank" style="font-weight:700; color:#047857; text-decoration:underline;">WhatsApp Galeri (${escapeHtmlAttr(data.wa_business_phone || '+62 877-8213-0481')})</a> lalu klik <strong>Kirim Ulang OTP</strong>.`
+    );
+  } else if (data.sandbox_mode) {
+    parts.push('<strong>Mode Sandbox Lokal:</strong> Pengiriman eksternal tidak aktif.');
+  } else if (data.meta_error_message) {
+    parts.push(`<strong>Info WA Cloud API:</strong> ${escapeHtmlAttr(data.meta_error_message)}`);
+  }
 
-  const waMessage = 
-`*RESERVASI SEWA BUSANA ONLINE - SANGGARA (GALERI SBF)*
-----------------------------------------------
-👤 *Nama Pelanggan*: ${name}
-📞 *Nomor WhatsApp*: ${phone}
-👗 *Busana Dipilih*: ${productName}
-📅 *Tanggal Ambil*: ${tglAmbil}
-🎉 *Tanggal Pemakaian*: ${tglPakai}
-💳 *Opsi Pembayaran*: ${payTypeStr}
-💰 *Estimasi Tagihan*: ${formatRupiah(payable)}
-📝 *Catatan Khusus*: ${note}
-----------------------------------------------
-_Pesan dibuat melalui Portal Resmi Sanggara. Mohon konfirmasi ketersediaan unit fisik. Hatur nuhun!_`;
+  if (data.dev_otp) {
+    parts.push(`Kode OTP Uji Lokal: <strong style="font-size: 15px; letter-spacing: 2px;">${escapeHtmlAttr(data.dev_otp)}</strong>`);
+  }
 
-  const adminWa = '6281234567890';
-  const waUrl = `https://wa.me/${adminWa}?text=${encodeURIComponent(waMessage)}`;
+  if (parts.length > 0) {
+    sandboxBanner.innerHTML = parts.join('<br>');
+    sandboxBanner.style.display = 'block';
+  } else {
+    sandboxBanner.style.display = 'none';
+  }
+}
 
-  closeBookingDialog();
-  window.open(waUrl, '_blank');
+async function handleRequestWaOtp(e) {
+  e.preventDefault();
+  showDialogAlert('');
+
+  const phone = document.getElementById('regCustPhone')?.value.trim() || '';
+  const name = document.getElementById('regCustName')?.value.trim() || '';
+  const kecEl = document.getElementById('regCustKec');
+  const kecOpt = kecEl ? kecEl.options[kecEl.selectedIndex] : null;
+  const kecName = kecOpt ? (kecOpt.getAttribute('data-name') || kecOpt.textContent.replace(/^Kec\.?\s*/i, '').trim()) : 'Purwakarta';
+  const kelName = document.getElementById('regCustKel')?.value || '';
+  const address = document.getElementById('regCustAddress')?.value.trim() || '';
+
+  if (!phone) {
+    showDialogAlert('Silakan isi nomor WhatsApp aktif Anda.');
+    return;
+  }
+  if (waAuthMode === 'register' && !name) {
+    showDialogAlert('Silakan isi nama lengkap untuk mendaftar.');
+    return;
+  }
+
+  const payload = {
+    mode: waAuthMode,
+    no_wa: phone,
+    nama_pelanggan: name,
+    nama_kecamatan: kecName,
+    kelurahan_desa: kelName,
+    alamat_lengkap: address
+  };
+
+  const btn = document.getElementById('btnSendWaOtp');
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>Mengirim Kode OTP WA...</span>';
+  }
+
+  try {
+    const res = await fetch('/api/public/customer/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+
+    if (!res.ok || json.status !== 'success') {
+      if (json.status === 'not_registered') {
+        switchWaAuthMode('register');
+        showDialogAlert('Nomor WhatsApp belum terdaftar. Silakan lengkapi nama dan alamat Anda untuk mendaftar.');
+      } else {
+        showDialogAlert(json.message || 'Gagal mengirim kode OTP WhatsApp.');
+      }
+      return;
+    }
+
+    pendingWaPhone = json.data?.no_wa || phone;
+    pendingWaPayload = payload;
+
+    renderWaOtpState(json, pendingWaPhone);
+
+    const otpInput = document.getElementById('waOtpCodeInput');
+    if (otpInput) {
+      otpInput.value = '';
+      setTimeout(() => otpInput.focus(), 120);
+    }
+    setDialogPanel('otp');
+  } catch (err) {
+    showDialogAlert('Terjadi kesalahan koneksi saat meminta kode OTP WhatsApp.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+    }
+  }
+}
+
+async function resendWaOtp() {
+  if (!pendingWaPayload) {
+    backToWaAuth();
+    return;
+  }
+  showDialogAlert('');
+  try {
+    const res = await fetch('/api/public/customer/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(pendingWaPayload)
+    });
+    const json = await res.json();
+    if (!res.ok || json.status !== 'success') {
+      showDialogAlert(json.message || 'Belum dapat mengirim ulang OTP.');
+      return;
+    }
+    renderWaOtpState(json, pendingWaPhone);
+  } catch (err) {
+    showDialogAlert('Gagal mengirim ulang kode OTP.');
+  }
+}
+
+function backToWaAuth() {
+  showDialogAlert('');
+  setDialogPanel('auth');
+}
+
+async function handleVerifyWaOtp(e) {
+  e.preventDefault();
+  showDialogAlert('');
+
+  const otp = (document.getElementById('waOtpCodeInput')?.value || '').trim();
+  const notifOptIn = document.getElementById('otpWaNotifOptIn')?.checked ?? true;
+
+  if (!/^\d{6}$/.test(otp)) {
+    showDialogAlert('Masukkan 6 digit angka kode OTP.');
+    return;
+  }
+
+  const btn = document.getElementById('btnVerifyWaOtp');
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>Memverifikasi OTP...</span>';
+  }
+
+  try {
+    const res = await fetch('/api/public/customer/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        no_wa: pendingWaPhone,
+        otp,
+        wa_notif_enabled: notifOptIn
+      })
+    });
+    const json = await res.json();
+
+    if (!res.ok || json.status !== 'success') {
+      showDialogAlert(json.message || 'Verifikasi OTP gagal.');
+      return;
+    }
+
+    saveVerifiedCustomerSession(json.data.customer_token, json.data.customer);
+    hydrateVerifiedBanner(json.data.customer);
+    showDialogAlert('Nomor WhatsApp terverifikasi! Silakan lengkapi detail busana & tanggal sewa.', 'info');
+    setDialogPanel('booking');
+  } catch (err) {
+    showDialogAlert('Gagal memverifikasi OTP karena gangguan jaringan.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+    }
+  }
+}
+
+function logoutVerifiedCustomer() {
+  clearVerifiedCustomerSession();
+  showDialogAlert('');
+  switchWaAuthMode('login');
+  setDialogPanel('auth');
+}
+
+function resetDialogForAnotherBooking() {
+  showDialogAlert('');
+  setDialogPanel('booking');
+}
+
+// 9. Submit Online Booking ke Database + Trigger Notifikasi WhatsApp
+async function submitBookingDialog(e) {
+  e.preventDefault();
+  showDialogAlert('');
+
+  const token = getStoredCustomerToken();
+  if (!token) {
+    setDialogPanel('auth');
+    showDialogAlert('Silakan daftar dan verifikasi nomor WhatsApp Anda terlebih dahulu.');
+    return;
+  }
+
+  const productSelect = document.getElementById('dialogProductSelect');
+  const idProduk = Number(productSelect?.value || 0);
+  const tglPakai = document.getElementById('dialogTglPakai')?.value;
+  const paymentType = document.querySelector('input[name="dialogOpsiBayar"]:checked')?.value || 'dp';
+  const waNotifEnabled = document.getElementById('dialogWaNotifCheck')?.checked ?? true;
+  const note = document.getElementById('dialogCustNotes')?.value.trim() || '';
+
+  if (!idProduk || !tglPakai) {
+    showDialogAlert('Silakan pilih koleksi busana dan tanggal pemakaian.');
+    return;
+  }
+
+  const btn = document.getElementById('btnConfirmOnlineBooking');
+  const oldHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>Memproses Booking &amp; Mengunci Unit...</span>';
+  }
+
+  try {
+    const res = await fetch('/api/public/booking', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        id_produk: idProduk,
+        tgl_pakai: tglPakai,
+        opsi_pembayaran: paymentType,
+        wa_notif_enabled: waNotifEnabled,
+        catatan: note
+      })
+    });
+    const json = await res.json();
+
+    if (res.status === 401) {
+      clearVerifiedCustomerSession();
+      setDialogPanel('auth');
+      showDialogAlert(json.message || 'Sesi verifikasi WhatsApp habis. Silakan verifikasi ulang.');
+      return;
+    }
+
+    if (!res.ok || json.status !== 'success') {
+      showDialogAlert(json.message || 'Booking online gagal diproses.');
+      return;
+    }
+
+    const d = json.data;
+    const waInfo = d.wa_notification || {};
+    const statusText = waInfo.sent
+      ? 'Notifikasi konfirmasi telah dikirim otomatis ke WhatsApp Anda.'
+      : (waNotifEnabled
+          ? 'Booking tersimpan di sistem & notifikasi WhatsApp tercatat di log Galeri SBF.'
+          : 'Booking tersimpan di sistem Galeri SBF.');
+
+    const statusEl = document.getElementById('bookingSuccessWaStatus');
+    if (statusEl) statusEl.textContent = statusText;
+
+    const metaEl = document.getElementById('bookingSuccessMeta');
+    if (metaEl) {
+      metaEl.innerHTML = `
+        <div class="success-meta-line"><span>No. Booking / Nota</span><strong>#${escapeHtmlAttr(d.no_booking)} &bull; ${escapeHtmlAttr(d.no_nota)}</strong></div>
+        <div class="success-meta-line"><span>Busana &amp; Unit</span><strong>${escapeHtmlAttr(d.produk)} (${escapeHtmlAttr(d.unit)})</strong></div>
+        <div class="success-meta-line"><span>Ambil (H-1) &rarr; Kembali (H+1)</span><strong>${escapeHtmlAttr(d.tgl_ambil)} s/d ${escapeHtmlAttr(d.tgl_kembali_rencana)}</strong></div>
+        <div class="success-meta-line"><span>Pemakaian (Hari-H)</span><strong>${escapeHtmlAttr(d.tgl_pakai)}</strong></div>
+        <div class="success-meta-line"><span>Estimasi Pembayaran (${d.opsi_pembayaran === 'lunas' ? 'Lunas' : 'DP 25%'})</span><strong style="color: #059669;">${formatRupiah(d.estimasi_bayar_awal)}</strong></div>
+      `;
+    }
+
+    const adminWaBtn = document.getElementById('bookingSuccessWaAdminLink');
+    if (adminWaBtn && d.admin_wa_link) {
+      adminWaBtn.href = d.admin_wa_link;
+    }
+
+    // Refresh catalog stock after booking
+    initCatalogFeed();
+    setDialogPanel('success');
+  } catch (err) {
+    showDialogAlert('Terjadi kesalahan jaringan saat memproses booking online.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+    }
+  }
 }
 
 // 10. Aceternity UI Interactions: Cursor Spotlight, 3D Console Tilt, Scroll-Spy & Reveal
@@ -675,3 +1145,12 @@ window.openBookingDialog = openBookingDialog;
 window.closeBookingDialog = closeBookingDialog;
 window.calculateDialogPrice = calculateDialogPrice;
 window.submitBookingDialog = submitBookingDialog;
+window.switchWaAuthMode = switchWaAuthMode;
+window.onRegDistrictChange = onRegDistrictChange;
+window.syncDialogPickupDate = syncDialogPickupDate;
+window.handleRequestWaOtp = handleRequestWaOtp;
+window.resendWaOtp = resendWaOtp;
+window.backToWaAuth = backToWaAuth;
+window.handleVerifyWaOtp = handleVerifyWaOtp;
+window.logoutVerifiedCustomer = logoutVerifiedCustomer;
+window.resetDialogForAnotherBooking = resetDialogForAnotherBooking;

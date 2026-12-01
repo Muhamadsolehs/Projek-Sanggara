@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\KecamatanController;
 use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\NotifikasiController;
+use App\Http\Controllers\Api\PublicBookingController;
 
 /*
 |--------------------------------------------------------------------------
@@ -102,3 +103,14 @@ Route::get('/notifikasi/jadwal', [NotifikasiController::class, 'getJadwalNotifik
 Route::post('/notifikasi/save-token', [NotifikasiController::class, 'saveToken']);
 Route::post('/notifikasi/kirim', [NotifikasiController::class, 'kirimPushNotifikasi']);
 Route::post('/notifikasi/broadcast-hari-ini', [NotifikasiController::class, 'broadcastJadwalHariIni']);
+Route::post('/notifikasi/kirim-wa', [PublicBookingController::class, 'sendWaReminder']);
+
+// Portal Pelanggan & Booking Online Terverifikasi WhatsApp
+Route::post('/public/customer/request-otp', [PublicBookingController::class, 'requestOtp']);
+Route::post('/public/customer/verify-otp', [PublicBookingController::class, 'verifyOtp']);
+Route::get('/public/customer/status', [PublicBookingController::class, 'customerStatus']);
+Route::post('/public/booking', [PublicBookingController::class, 'storeOnlineBooking']);
+
+// Meta WhatsApp Cloud API Webhook
+Route::get('/webhook/whatsapp', [PublicBookingController::class, 'verifyWebhook']);
+Route::post('/webhook/whatsapp', [PublicBookingController::class, 'receiveWebhook']);

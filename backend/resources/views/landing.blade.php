@@ -621,100 +621,213 @@
     </div>
   </footer>
 
-  <!-- ================= DIALOG: BOOKING ONLINE ================= -->
+  <!-- ================= DIALOG: DAFTAR/VERIFIKASI WA & BOOKING ONLINE ================= -->
   <div class="shadcn-dialog-overlay" id="bookingDialogOverlay" onclick="if(event.target===this) closeBookingDialog()">
     <div class="shadcn-dialog-card">
       <div class="shadcn-dialog-header">
         <div>
-          <h3 class="dialog-title-h3">Reservasi Busana Online</h3>
-          <p class="dialog-desc-p">Pilih busana dan tentukan jadwal sewa. Pesanan terhubung langsung ke kasir SBF.</p>
+          <h3 class="dialog-title-h3" id="dialogMainTitle">Reservasi Busana Online</h3>
+          <p class="dialog-desc-p" id="dialogMainDesc">Daftar &amp; verifikasi nomor WhatsApp untuk menerima notifikasi jadwal sewa.</p>
         </div>
         <button type="button" class="btn-dialog-close" onclick="closeBookingDialog()" aria-label="Tutup Dialog">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
 
-      <form class="shadcn-dialog-body" onsubmit="submitBookingDialog(event)">
-        <!-- Busana Pilihan -->
-        <div class="shadcn-form-item">
-          <label class="shadcn-label" for="dialogProductSelect">Koleksi Busana Pilihan <span style="color: #ef4444;">*</span></label>
-          <select id="dialogProductSelect" class="shadcn-select" onchange="calculateDialogPrice()" required>
-            <option value="" disabled selected>-- Pilih Busana Koleksi --</option>
-          </select>
+      <!-- 2-Step Verification Indicator -->
+      <div class="dialog-stepper-bar" id="dialogStepperBar">
+        <div class="dialog-step-pill active" id="stepPillWa">
+          <span class="step-num-circle">1</span>
+          <span>Daftar &amp; Verifikasi WA</span>
         </div>
-
-        <!-- Tanggal Ambil & Tanggal Pakai -->
-        <div class="shadcn-form-row">
-          <div class="shadcn-form-item">
-            <label class="shadcn-label" for="dialogTglAmbil">Tanggal Pengambilan <span style="color: #ef4444;">*</span></label>
-            <input type="date" id="dialogTglAmbil" class="shadcn-input" required>
-          </div>
-          <div class="shadcn-form-item">
-            <label class="shadcn-label" for="dialogTglPakai">Tanggal Pemakaian (Hari-H) <span style="color: #ef4444;">*</span></label>
-            <input type="date" id="dialogTglPakai" class="shadcn-input" required>
-          </div>
+        <div class="dialog-step-pill" id="stepPillBooking">
+          <span class="step-num-circle">2</span>
+          <span>Pilih Busana &amp; Booking</span>
         </div>
+      </div>
 
-        <!-- Nama Pemesan & No WhatsApp -->
-        <div class="shadcn-form-row">
-          <div class="shadcn-form-item">
-            <label class="shadcn-label" for="dialogCustName">Nama Lengkap <span style="color: #ef4444;">*</span></label>
-            <input type="text" id="dialogCustName" class="shadcn-input" placeholder="Nama Anda" required>
-          </div>
-          <div class="shadcn-form-item">
-            <label class="shadcn-label" for="dialogCustPhone">No. WhatsApp <span style="color: #ef4444;">*</span></label>
-            <input type="tel" id="dialogCustPhone" class="shadcn-input" placeholder="08xxxxxxxxxx" required>
-          </div>
-        </div>
+      <div class="shadcn-dialog-body">
+        <div id="waDialogAlert" class="dialog-alert-box" style="display: none;"></div>
 
-        <!-- Opsi Pembayaran (Radio Cards) -->
-        <div class="shadcn-form-item">
-          <label class="shadcn-label">Opsi Pembayaran Uang Muka</label>
-          <div class="payment-radio-group">
-            <div class="radio-card-item selected" onclick="this.querySelector('input').click()">
-              <input type="radio" name="dialogOpsiBayar" value="dp" checked style="accent-color: #059669;">
-              <div>
-                <strong style="display: block; font-size: 13px;">Uang Muka (DP 25%)</strong>
-                <span style="font-size: 11px; color: var(--text-muted);">Kunci jadwal sewa</span>
+        <!-- PANEL 1: DAFTAR / MASUK DENGAN NOMOR WA -->
+        <div id="waAuthPanel">
+          <div class="wa-mode-tabs">
+            <button type="button" class="wa-mode-tab active" data-wa-mode="register" onclick="switchWaAuthMode('register')">Daftar Pelanggan Baru</button>
+            <button type="button" class="wa-mode-tab" data-wa-mode="login" onclick="switchWaAuthMode('login')">Sudah Terdaftar (Masuk WA)</button>
+          </div>
+
+          <form id="waRegisterForm" onsubmit="handleRequestWaOtp(event)">
+            <div class="shadcn-form-item" id="regNameGroup">
+              <label class="shadcn-label" for="regCustName">Nama Lengkap <span style="color: #ef4444;">*</span></label>
+              <input type="text" id="regCustName" class="shadcn-input" placeholder="Contoh: Siti Nurhaliza">
+            </div>
+
+            <div class="shadcn-form-item">
+              <label class="shadcn-label" for="regCustPhone">Nomor WhatsApp Aktif <span style="color: #ef4444;">*</span></label>
+              <input type="tel" id="regCustPhone" class="shadcn-input" placeholder="08xxxxxxxxxx (untuk OTP &amp; notifikasi sewa)" required>
+            </div>
+
+            <div class="shadcn-form-row" id="regRegionGroup">
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="regCustKec">Kecamatan (Purwakarta)</label>
+                <select id="regCustKec" class="shadcn-select" onchange="onRegDistrictChange()">
+                  <option value="3214100" data-name="Purwakarta" selected>Kecamatan Purwakarta</option>
+                </select>
+              </div>
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="regCustKel">Kelurahan / Desa</label>
+                <select id="regCustKel" class="shadcn-select">
+                  <option value="Nagri Kaler" selected>Nagri Kaler</option>
+                </select>
               </div>
             </div>
-            <div class="radio-card-item" onclick="this.querySelector('input').click()">
-              <input type="radio" name="dialogOpsiBayar" value="lunas" style="accent-color: #059669;">
-              <div>
-                <strong style="display: block; font-size: 13px;">Bayar Lunas (100%)</strong>
-                <span style="font-size: 11px; color: var(--text-muted);">Selesai di awal</span>
+
+            <div class="shadcn-form-item" id="regAddressGroup">
+              <label class="shadcn-label" for="regCustAddress">Alamat Lengkap (Opsional)</label>
+              <input type="text" id="regCustAddress" class="shadcn-input" placeholder="Nama jalan, blok, atau patokan rumah...">
+            </div>
+
+            <button type="submit" id="btnSendWaOtp" class="btn-dialog-submit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+              <span>Kirim Kode Verifikasi OTP ke WhatsApp</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- PANEL 2: INPUT & VERIFIKASI 6-DIGIT OTP WHATSAPP -->
+        <div id="waOtpPanel" style="display: none;">
+          <div id="waOtpSandboxBanner" class="dialog-alert-box dialog-alert-sandbox" style="display: none;"></div>
+
+          <form onsubmit="handleVerifyWaOtp(event)">
+            <div class="shadcn-form-item">
+              <label class="shadcn-label" for="waOtpCodeInput">Masukkan 6 Digit Kode OTP WhatsApp <span style="color: #ef4444;">*</span></label>
+              <input type="text" id="waOtpCodeInput" class="otp-code-input" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="••••••" required>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 6px; text-align: center;" id="waOtpTargetHint">
+                Dikirim ke nomor WhatsApp Anda (berlaku 10 menit).
               </div>
             </div>
-          </div>
+
+            <label class="wa-notif-check-row">
+              <input type="checkbox" id="otpWaNotifOptIn" checked>
+              <span><strong>Aktifkan Notifikasi WhatsApp</strong> untuk konfirmasi booking, pengingat H-1 pengambilan, dan pengembalian busana.</span>
+            </label>
+
+            <button type="submit" id="btnVerifyWaOtp" class="btn-dialog-submit">
+              <span>Verifikasi Nomor WhatsApp &amp; Lanjut Booking</span>
+            </button>
+
+            <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12.5px;">
+              <button type="button" class="btn-switch-wa" onclick="backToWaAuth()">&larr; Ubah Nomor</button>
+              <button type="button" class="btn-switch-wa" onclick="resendWaOtp()">Kirim Ulang OTP</button>
+            </div>
+          </form>
         </div>
 
-        <!-- Catatan Tambahan -->
-        <div class="shadcn-form-item">
-          <label class="shadcn-label" for="dialogCustNotes">Catatan Khusus (Ukuran / Aksesoris)</label>
-          <input type="text" id="dialogCustNotes" class="shadcn-input" placeholder="Contoh: Butuh ukuran M, lengkap dengan siger sunda...">
+        <!-- PANEL 3: FORM BOOKING ONLINE (UNTUK PELANGGAN TERVERIFIKASI WA) -->
+        <div id="bookingFormPanel" style="display: none;">
+          <div class="verified-customer-banner">
+            <div class="verified-cust-info">
+              <strong id="verifiedCustNameLabel">✓ Terverifikasi WA</strong>
+              <span id="verifiedCustPhoneLabel">-</span>
+            </div>
+            <button type="button" class="btn-switch-wa" onclick="logoutVerifiedCustomer()">Ganti Nomor</button>
+          </div>
+
+          <form onsubmit="submitBookingDialog(event)">
+            <!-- Busana Pilihan -->
+            <div class="shadcn-form-item">
+              <label class="shadcn-label" for="dialogProductSelect">Koleksi Busana Pilihan <span style="color: #ef4444;">*</span></label>
+              <select id="dialogProductSelect" class="shadcn-select" onchange="calculateDialogPrice()" required>
+                <option value="" disabled selected>-- Pilih Busana Koleksi --</option>
+              </select>
+            </div>
+
+            <!-- Tanggal Pemakaian & Pengambilan Otomatis H-1 -->
+            <div class="shadcn-form-row">
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="dialogTglPakai">Tanggal Pemakaian (Hari-H) <span style="color: #ef4444;">*</span></label>
+                <input type="date" id="dialogTglPakai" class="shadcn-input" onchange="syncDialogPickupDate()" required>
+              </div>
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="dialogTglAmbil">Pengambilan (H-1 Otomatis)</label>
+                <input type="date" id="dialogTglAmbil" class="shadcn-input" readonly style="background: var(--bg-subtle); color: var(--text-muted);">
+              </div>
+            </div>
+
+            <!-- Opsi Pembayaran (Radio Cards) -->
+            <div class="shadcn-form-item">
+              <label class="shadcn-label">Opsi Pembayaran Uang Muka</label>
+              <div class="payment-radio-group">
+                <div class="radio-card-item selected" onclick="this.querySelector('input').click()">
+                  <input type="radio" name="dialogOpsiBayar" value="dp" checked style="accent-color: #059669;">
+                  <div>
+                    <strong style="display: block; font-size: 13px;">Uang Muka (DP 25%)</strong>
+                    <span style="font-size: 11px; color: var(--text-muted);">Kunci jadwal sewa</span>
+                  </div>
+                </div>
+                <div class="radio-card-item" onclick="this.querySelector('input').click()">
+                  <input type="radio" name="dialogOpsiBayar" value="lunas" style="accent-color: #059669;">
+                  <div>
+                    <strong style="display: block; font-size: 13px;">Bayar Lunas (100%)</strong>
+                    <span style="font-size: 11px; color: var(--text-muted);">Selesai di awal</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Catatan Tambahan -->
+            <div class="shadcn-form-item">
+              <label class="shadcn-label" for="dialogCustNotes">Catatan Khusus (Ukuran / Aksesoris)</label>
+              <input type="text" id="dialogCustNotes" class="shadcn-input" placeholder="Contoh: Butuh ukuran M, lengkap dengan siger sunda...">
+            </div>
+
+            <label class="wa-notif-check-row">
+              <input type="checkbox" id="dialogWaNotifCheck" checked>
+              <span>Kirim notifikasi status booking &amp; pengingat jadwal sewa ke WhatsApp saya.</span>
+            </label>
+
+            <!-- Pricing Card Breakdown -->
+            <div class="dialog-pricing-summary">
+              <div class="dialog-summary-line">
+                <span>Tarif Sewa Satuan:</span>
+                <span id="dialogPriceSubtotal">Rp 0</span>
+              </div>
+              <div class="dialog-summary-line">
+                <span id="dialogPaymentLabel">Uang Muka (DP 25%):</span>
+                <span style="font-weight: 600; color: #059669;">Dihitung Otomatis</span>
+              </div>
+              <div class="dialog-summary-line total">
+                <span>Estimasi Bayar Awal:</span>
+                <span id="dialogPriceTotal">Rp 0</span>
+              </div>
+            </div>
+
+            <button type="submit" id="btnConfirmOnlineBooking" class="btn-dialog-submit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Konfirmasi Booking &amp; Aktifkan Notifikasi WA</span>
+            </button>
+          </form>
         </div>
 
-        <!-- Pricing Card Breakdown -->
-        <div class="dialog-pricing-summary">
-          <div class="dialog-summary-line">
-            <span>Tarif Sewa Satuan:</span>
-            <span id="dialogPriceSubtotal">Rp 0</span>
+        <!-- PANEL 4: BOOKING BERHASIL -->
+        <div id="bookingSuccessPanel" class="booking-success-card" style="display: none;">
+          <div class="booking-success-hero">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <h4>Booking Online Berhasil Terdaftar!</h4>
+            <p id="bookingSuccessWaStatus">Jadwal &amp; unit busana Anda telah dikunci di sistem Galeri SBF.</p>
           </div>
-          <div class="dialog-summary-line">
-            <span id="dialogPaymentLabel">Uang Muka (DP 25%):</span>
-            <span style="font-weight: 600; color: #059669;">Dihitung Otomatis</span>
-          </div>
-          <div class="dialog-summary-line total">
-            <span>Estimasi Bayar Sekarang:</span>
-            <span id="dialogPriceTotal">Rp 0</span>
+
+          <div class="booking-success-meta" id="bookingSuccessMeta"></div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <a id="bookingSuccessWaAdminLink" href="#" target="_blank" class="btn-dialog-submit" style="text-decoration: none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+              <span>Kirim Konfirmasi ke WhatsApp Admin SBF</span>
+            </a>
+            <button type="button" class="btn-shadcn-outline" style="width: 100%; height: 40px;" onclick="resetDialogForAnotherBooking()">Booking Busana Lainnya</button>
           </div>
         </div>
-
-        <button type="submit" class="btn-dialog-submit">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-          <span>Konfirmasi &amp; Kirim ke WhatsApp Kasir SBF</span>
-        </button>
-      </form>
+      </div>
     </div>
   </div>
 

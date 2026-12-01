@@ -35,4 +35,21 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        'graph_version' => env('WA_GRAPH_API_VERSION', 'v23.0'),
+        'phone_number_id' => env('WA_PHONE_NUMBER_ID', ''),
+        'business_account_id' => env('WA_BUSINESS_ACCOUNT_ID', ''),
+        'access_token' => env('WA_ACCESS_TOKEN', ''),
+        'app_secret' => env('WA_APP_SECRET', ''),
+        'verify_token' => env('WA_VERIFY_TOKEN', ''),
+        'mock_mode' => filter_var(env('WA_MOCK_MODE', false), FILTER_VALIDATE_BOOLEAN),
+        'business_phone' => env('WA_BUSINESS_PHONE', '6287782130481'),
+        'otp_template' => env('WA_OTP_TEMPLATE', ''),
+        'otp_template_lang' => env('WA_OTP_TEMPLATE_LANG', 'id'),
+        'fonnte_token' => env('FONNTE_TOKEN', ''),
+        'gateway_url' => env('WA_GATEWAY_URL', 'https://api.fonnte.com/send'),
+        'gateway_token' => env('WA_GATEWAY_TOKEN', env('FONNTE_TOKEN', '')),
+        'admin_phone' => env('WA_ADMIN_PHONE', '6287782130481'),
+    ],
+
 ];
