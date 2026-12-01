@@ -13,7 +13,7 @@
   <script src="{{ asset('js/firebase-config.js') }}"></script>
   <script src="{{ asset('js/notifikasi.js') }}"></script>
 </head>
-<body>
+<body class="kasir-pos-page">
   <div class="app-container">
     <!-- Sidebar -->
     <aside class="app-sidebar">
