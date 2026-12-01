@@ -170,7 +170,15 @@
         otpInput.focus();
 
         if (d.gateway_sent) {
-          showStatus(`Kode OTP 6 digit telah dikirim ke WhatsApp <strong>${d.masked_wa || rawPhone}</strong>. Minta customer membacakan kodenya.`, 'success');
+          if (d.provider === 'meta_cloud_api' && !d.used_template && d.wa_business_link) {
+            showStatus(
+              `Permintaan OTP 6 digit dikirim ke <strong>${d.masked_wa || rawPhone}</strong>. Jika chat belum masuk (nomor belum chat dalam 24 jam terakhir), `
+              + `<a href="${d.wa_business_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">kirim 1 pesan pembuka ke ${d.wa_business_phone || '+62 877-8213-0481'}</a> lalu klik <strong>Kirim OTP WA</strong> lagi.`,
+              'warning'
+            );
+          } else {
+            showStatus(`Kode OTP 6 digit telah dikirim ke WhatsApp <strong>${d.masked_wa || rawPhone}</strong>. Minta customer membacakan kodenya.`, 'success');
+          }
         } else if (d.needs_customer_chat_first && d.wa_business_link) {
           showStatus(
             `Nomor customer belum pernah chat ke <strong>${d.wa_business_phone || '+62 877-8213-0481'}</strong> dalam 24 jam terakhir. `

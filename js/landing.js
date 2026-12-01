@@ -748,8 +748,16 @@ function renderWaOtpState(json, fallbackPhone = '') {
   if (!sandboxBanner) return;
 
   if (data.gateway_sent) {
-    sandboxBanner.style.display = 'none';
-    showDialogAlert('Kode OTP 6 digit telah dikirim ke WhatsApp Anda. Silakan cek chat masuk.', 'info');
+    showDialogAlert('Permintaan OTP telah dikirim ke sistem Meta WhatsApp. Silakan cek chat masuk.', 'info');
+    if (data.provider === 'meta_cloud_api' && !data.used_template && data.wa_business_link) {
+      sandboxBanner.innerHTML =
+        `<strong>Belum masuk di WhatsApp?</strong> Karena belum menggunakan Template OTP Meta khusus Sanggara, WhatsApp mewajibkan nomor baru untuk mengirim <strong>1 pesan pembuka</strong> ke `
+        + `<a href="${escapeHtmlAttr(data.wa_business_link)}" target="_blank" rel="noopener" style="font-weight:700; color:#047857; text-decoration:underline;">WhatsApp Galeri (${escapeHtmlAttr(data.wa_business_phone || '+62 877-8213-0481')})</a> `
+        + `terlebih dahulu (aturan 24 jam Meta), lalu klik <strong>Kirim Ulang OTP</strong>.`;
+      sandboxBanner.style.display = 'block';
+    } else {
+      sandboxBanner.style.display = 'none';
+    }
     return;
   }
 

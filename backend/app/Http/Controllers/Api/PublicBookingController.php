@@ -118,6 +118,7 @@ class PublicBookingController extends Controller
                 'expires_in_seconds' => 600,
                 'gateway_sent' => $waResult['sent'],
                 'provider' => $waResult['provider'] ?? 'sandbox',
+                'used_template' => (bool)($waResult['used_template'] ?? false),
                 'sandbox_mode' => $waResult['sandbox'],
                 'needs_customer_chat_first' => (bool)($waResult['needs_customer_chat_first'] ?? false),
                 'wa_business_phone' => $waResult['wa_business_phone'] ?? '+6287782130481',
@@ -665,7 +666,35 @@ class PublicBookingController extends Controller
         }
 
         $body = $request->all();
-        \Illuminate\Support\Facades\Log::info('Meta WA Webhook Event', ['entry_count' => count($body['entry'] ?? [])]);
+        foreach (($body['entry'] ?? []) as $entry) {
+            foreach (($entry['changes'] ?? []) as $change) {
+                $val = $change['value'] ?? [];
+                foreach (($val['statuses'] ?? []) as $st) {
+                    $wamid = $st['id'] ?? null;
+                    $statusVal = $st['status'] ?? null;
+                    $err = $st['errors'][0] ?? null;
+                    if ($wamid && $statusVal) {
+                        $log = WaNotificationLog::where('response_raw', 'like', "%{$wamid}%")->latest('id')->first();
+                        if ($log) {
+                            $log->status_kirim = $statusVal === 'failed' ? 'failed' : ($statusVal === 'delivered' || $statusVal === 'read' ? 'sent' : $log->status_kirim);
+                            if ($err) {
+                                $log->response_raw = json_encode([
+                                    'wamid' => $wamid,
+                                    'webhook_status' => $statusVal,
+                                    'error' => $err,
+                                ]);
+                            }
+                            $log->save();
+                        }
+                    }
+                    \Illuminate\Support\Facades\Log::info('Meta WA Webhook Status', [
+                        'wamid' => $wamid,
+                        'status' => $statusVal,
+                        'error' => $err,
+                    ]);
+                }
+            }
+        }
         return response()->json(['status' => 'received'], 200);
     }
 }

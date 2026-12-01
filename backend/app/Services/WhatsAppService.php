@@ -163,6 +163,7 @@ class WhatsAppService
             'sent' => $sent,
             'sandbox' => ($provider === 'sandbox'),
             'provider' => $provider,
+            'used_template' => !empty($templateConfig['name']),
             'status_kirim' => $statusKirim,
             'target' => $target,
             'log_id' => $log->id,
