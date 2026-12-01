@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Booking;
 use App\Models\PembayaranTransaksi;
+use App\Models\User;
 
 class DataNotaController extends Controller
 {
@@ -246,7 +247,7 @@ class DataNotaController extends Controller
                     'no_nota' => $booking->no_nota,
                     'no_booking' => $booking->no_booking,
                     'waktu' => $booking->tgl_transaksi ? $booking->tgl_transaksi->format('d M y H:i') : '-',
-                    'kasir' => $booking->user ? $booking->user->nama_lengkap : 'Ahmad Rivaldy',
+                    'kasir' => $booking->user ? $booking->user->nama_lengkap : (auth()->user()?->nama_lengkap ?? 'Kasir SBF'),
                     'customer' => $booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Pelanggan',
                     'customer_telepon' => $booking->pelanggan ? $booking->pelanggan->no_telepon : '-',
                     'customer_alamat' => $booking->pelanggan ? $booking->pelanggan->alamat_lengkap : '-',
@@ -348,7 +349,7 @@ class DataNotaController extends Controller
                 : ($existingDp ? (float)$existingDp->jumlah_bayar : max(0, (float)$booking->total_tagihan - $sisaBayar));
 
             $kembalian = max(0, $uangDiterima - $sisaBayar);
-            $idUser = auth()->id() ?? 2;
+            $idUser = User::resolveActiveUserId($request);
 
             $noBukti = 'PAY-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
 

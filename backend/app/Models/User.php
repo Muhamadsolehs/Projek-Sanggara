@@ -46,4 +46,31 @@ class User extends Authenticatable
     {
         return $this->hasMany(PembayaranTransaksi::class, 'id_user', 'id_user');
     }
+
+    /**
+     * Mengambil ID user kasir/admin yang sedang login (atau user terakhir yang login).
+     */
+    public static function resolveActiveUserId(?\Illuminate\Http\Request $request = null): int
+    {
+        if (auth()->check()) {
+            return (int) auth()->id();
+        }
+
+        if ($request && $request->filled('id_user')) {
+            $reqId = (int) $request->input('id_user');
+            if ($reqId > 0 && self::where('id_user', $reqId)->exists()) {
+                return $reqId;
+            }
+        }
+
+        $lastLoggedIn = self::whereNotNull('last_login')
+            ->orderByDesc('last_login')
+            ->value('id_user');
+
+        if ($lastLoggedIn) {
+            return (int) $lastLoggedIn;
+        }
+
+        return (int) (self::orderBy('id_user')->value('id_user') ?? 1);
+    }
 }

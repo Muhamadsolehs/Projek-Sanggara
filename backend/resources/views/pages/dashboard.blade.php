@@ -105,16 +105,7 @@
             <span class="badge-dot"></span>
           </button>
           
-          <div class="user-profile">
-            <div class="user-avatar">AS</div>
-            <div class="user-info">
-              <span class="user-name">Amanah</span>
-              <span class="user-role">Solusi</span>
-            </div>
-            <button class="btn-user-more" aria-label="User Options">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-            </button>
-          </div>
+          @include('partials.user-profile')
         </div>
       </header>
 

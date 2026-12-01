@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\LaporanPemasukan;
 use App\Models\LaporanPengeluaran;
+use App\Models\User;
 
 class LaporanController extends Controller
 {
@@ -94,7 +95,7 @@ class LaporanController extends Controller
             ]);
 
             $validated['no_transaksi'] = 'BKM-' . rand(10000, 99999);
-            $validated['id_user'] = 1; // Default staf kasir aktif
+            $validated['id_user'] = User::resolveActiveUserId($request);
 
             $pemasukan = LaporanPemasukan::create($validated);
 

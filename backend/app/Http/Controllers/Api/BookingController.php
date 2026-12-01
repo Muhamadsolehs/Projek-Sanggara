@@ -12,6 +12,7 @@ use App\Models\Produk;
 use App\Models\UnitProduk;
 use App\Models\PembayaranTransaksi;
 use App\Models\LaporanPemasukan;
+use App\Models\User;
 
 class BookingController extends Controller
 {
@@ -455,6 +456,7 @@ class BookingController extends Controller
                 $kembalian = max(0, $uangDiterima - $totalDenda);
 
                 $noBukti = 'PAY-DND-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+                $activeUserId = User::resolveActiveUserId($request);
                 $pembayaranDenda = PembayaranTransaksi::create([
                     'no_bukti_bayar' => $noBukti,
                     'id_booking' => $booking->id_booking,
@@ -464,7 +466,7 @@ class BookingController extends Controller
                     'uang_diterima' => $uangDiterima,
                     'kembalian' => $kembalian,
                     'metode_bayar' => $metode,
-                    'id_user' => auth()->id() ?? 2,
+                    'id_user' => $activeUserId,
                     'keterangan' => 'Pembayaran Denda Pengembalian Barang: ' . ($keteranganDenda ?: 'Denda pengembalian'),
                 ]);
 
@@ -476,7 +478,7 @@ class BookingController extends Controller
                     'kategori_pemasukan' => 'Denda',
                     'nominal' => $totalDenda,
                     'metode_pembayaran' => $metode,
-                    'id_user' => auth()->id() ?? 2,
+                    'id_user' => $activeUserId,
                     'keterangan' => "Denda Sewa #{$booking->no_booking} (" . ($booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Umum') . "): Telat Rp" . number_format($dendaTelat, 0, ',', '.') . ", Rusak Rp" . number_format($dendaRusak, 0, ',', '.') . ", Hilang Rp" . number_format($dendaHilang, 0, ',', '.'),
                 ]);
             }

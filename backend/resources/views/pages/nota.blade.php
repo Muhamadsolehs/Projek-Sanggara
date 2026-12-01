@@ -21,16 +21,7 @@
         <span class="badge-dot"></span>
       </button>
       
-      <div class="user-profile">
-        <div class="user-avatar">AS</div>
-        <div class="user-info">
-          <span class="user-name">Amanah</span>
-          <span class="user-role">Solusi</span>
-        </div>
-        <button class="btn-user-more" aria-label="User Options">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-        </button>
-      </div>
+      @include('partials.user-profile')
     </div>
   </header>
 
@@ -287,7 +278,7 @@
         ? ((dpDetail && dpDetail.waktu) || data.waktu || '-')
         : ((pelunasanDetail && pelunasanDetail.waktu) || data.waktu || '-');
       document.getElementById('bookingNum').textContent = data.no_booking || '1';
-      document.getElementById('kasirName').textContent = data.kasir || 'Amanah Solusi';
+      document.getElementById('kasirName').textContent = data.kasir || @json(auth()->user()?->nama_lengkap ?? 'Kasir SBF');
 
       const itemsContainer = document.getElementById('receiptItemsList');
       itemsContainer.innerHTML = '';
@@ -420,17 +411,18 @@
 
       const footerPrinter = document.getElementById('footerPrinter');
       if (footerPrinter) {
-        footerPrinter.textContent = `dicetak: ${data.kasir || 'Amanah Solusi'}`;
+        footerPrinter.textContent = `dicetak: ${data.kasir || @json(auth()->user()?->nama_lengkap ?? 'Kasir SBF')}`;
       }
     }
 
     function renderFromOrder(order) {
       if (!order) return;
+      const defaultKasir = @json(auth()->user()?->nama_lengkap ?? 'Kasir SBF');
       document.getElementById('customerName').textContent = order.customerName || order.customer || 'Pelanggan';
       document.getElementById('notaNum').textContent = order.noNota || ('CS/01/' + Date.now().toString().slice(-6));
       document.getElementById('notaTime').textContent = order.date || new Date().toLocaleString('id-ID');
       document.getElementById('bookingNum').textContent = order.noBooking || '1';
-      document.getElementById('kasirName').textContent = order.kasir || 'Amanah Solusi';
+      document.getElementById('kasirName').textContent = order.kasir || defaultKasir;
 
       const itemsContainer = document.getElementById('receiptItemsList');
       itemsContainer.innerHTML = '';
@@ -515,7 +507,7 @@
 
       const footerPrinter = document.getElementById('footerPrinter');
       if (footerPrinter) {
-        footerPrinter.textContent = `dicetak: ${order.kasir || 'Amanah Solusi'}`;
+        footerPrinter.textContent = `dicetak: ${order.kasir || defaultKasir}`;
       }
     }
   </script>

@@ -12,6 +12,7 @@ use App\Models\Pelanggan;
 use App\Models\Booking;
 use App\Models\DetailBooking;
 use App\Models\PembayaranTransaksi;
+use App\Models\User;
 
 class KasirController extends Controller
 {
@@ -138,6 +139,7 @@ class KasirController extends Controller
     {
         $request->validate([
             'id_pelanggan' => 'required|integer',
+            'id_user' => 'nullable|integer|exists:users,id_user',
             'tgl_ambil' => 'required|date',
             'tgl_pakai' => 'required|date',
             'items' => 'required|array|min:1',
@@ -259,16 +261,18 @@ class KasirController extends Controller
             $uangDiterima = $request->filled('uang_diterima') ? (float)$request->uang_diterima : $jumlahBayarSekarang;
             $kembalian = max(0, $uangDiterima - $jumlahBayarSekarang);
 
-            // Generate No Nota & No Booking
+            // Generate No Nota & No Booking & Resolve Akun Kasir yang Sedang Login
             $countToday = Booking::whereDate('tgl_transaksi', now()->toDateString())->count() + 1;
             $noNota = 'CS/01/' . date('dmy') . '/' . str_pad($countToday, 4, '0', STR_PAD_LEFT);
             $noBooking = Booking::max('no_booking') + 1;
+            $activeUserId = User::resolveActiveUserId($request);
+            $activeUser = User::find($activeUserId);
 
             $booking = Booking::create([
                 'no_nota' => $noNota,
                 'no_booking' => $noBooking,
                 'id_pelanggan' => $idPelanggan,
-                'id_user' => auth()->id() ?? 2,
+                'id_user' => $activeUserId,
                 'tgl_transaksi' => now(),
                 'tgl_ambil' => $tglAmbil,
                 'tgl_pakai' => $tglPakai,
@@ -317,7 +321,7 @@ class KasirController extends Controller
                 'uang_diterima' => $uangDiterima,
                 'kembalian' => $kembalian,
                 'metode_bayar' => $metode,
-                'id_user' => auth()->id() ?? 2,
+                'id_user' => $activeUserId,
                 'keterangan' => 'Pembayaran ' . ($opsi === 'lunas' ? 'Lunas' : 'DP 25%') . ' kasir',
             ]);
 
@@ -333,6 +337,8 @@ class KasirController extends Controller
                     'id_booking' => $booking->id_booking,
                     'no_nota' => $booking->no_nota,
                     'no_booking' => $booking->no_booking,
+                    'id_user' => $activeUserId,
+                    'kasir' => $activeUser ? $activeUser->nama_lengkap : 'Kasir SBF',
                     'total_tagihan' => $totalTagihan,
                     'total_bayar' => $jumlahBayarSekarang,
                     'kembalian' => $kembalian,

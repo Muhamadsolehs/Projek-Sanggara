@@ -102,16 +102,7 @@
             <span class="badge-dot"></span>
           </button>
           
-          <div class="user-profile">
-            <div class="user-avatar">AS</div>
-            <div class="user-info">
-              <span class="user-name">Amanah</span>
-              <span class="user-role">Solusi</span>
-            </div>
-            <button class="btn-user-more" aria-label="User Options">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-            </button>
-          </div>
+          @include('partials.user-profile')
         </div>
       </header>
 
@@ -1124,6 +1115,8 @@
 
       const dateDisplay = (bookingDateInput && bookingDateInput.value) ? bookingDateInput.value : `${pakaiDateObj.getDate()} Des 2026`;
 
+      const currentLoggedInUser = @json(auth()->check() ? ['id_user' => auth()->user()->id_user, 'nama' => auth()->user()->nama_lengkap] : null);
+
       // Backup ke localStorage
       const orderData = {
         customer: customerText,
@@ -1139,7 +1132,7 @@
         date: dateDisplay,
         noNota: "CS/01/" + Date.now().toString().slice(-6),
         noBooking: "1",
-        kasir: "Amanah Solusi"
+        kasir: currentLoggedInUser ? currentLoggedInUser.nama : "Kasir SBF"
       };
       localStorage.setItem('sanggara_current_order', JSON.stringify(orderData));
 
@@ -1147,6 +1140,7 @@
       try {
         const payload = {
           id_pelanggan: customerId,
+          id_user: currentLoggedInUser ? currentLoggedInUser.id_user : null,
           tgl_ambil: toYmd(dAmbil),
           tgl_pakai: toYmd(pakaiDateObj),
           tgl_kembali_rencana: toYmd(dKembali),
@@ -1163,8 +1157,9 @@
         if (res && res.status === 'success' && res.data && res.data.id_booking) {
           orderData.noNota = res.data.no_nota;
           orderData.noBooking = res.data.no_booking;
+          if (res.data.kasir) orderData.kasir = res.data.kasir;
           localStorage.setItem('sanggara_current_order', JSON.stringify(orderData));
-          window.location.href = `nota.html?id=${res.data.id_booking}`;
+          window.location.href = `{{ url('/nota') }}?id=${res.data.id_booking}`;
           return;
         } else {
           throw new Error((res && res.message) || 'Gagal memproses pesanan kasir');

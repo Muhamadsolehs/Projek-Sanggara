@@ -186,7 +186,7 @@ class NotifikasiController extends Controller
             $token = FcmToken::updateOrCreate(
                 ['token' => $validated['token']],
                 [
-                    'id_user' => $validated['id_user'] ?? (auth()->id() ?? 2),
+                    'id_user' => \App\Models\User::resolveActiveUserId($request),
                     'device_type' => $validated['device_type'] ?? 'web',
                     'user_agent' => $request->userAgent(),
                 ]
