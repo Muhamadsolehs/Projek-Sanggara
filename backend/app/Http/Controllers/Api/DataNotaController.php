@@ -7,12 +7,81 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Booking;
 use App\Models\PembayaranTransaksi;
-use App\Models\User;
 
 class DataNotaController extends Controller
 {
     /**
-     * Mengambil daftar data nota transaksi untuk tabel di pages/data-nota.html
+     * Mengevaluasi alur pembayaran DP & Pelunasan pada 1 transaksi booking.
+     */
+    private function resolvePaymentInfo(Booking $b): array
+    {
+        $pembayaranDp = $b->pembayaran->firstWhere('jenis_pembayaran', 'DP');
+        $pembayaranPelunasan = $b->pembayaran->firstWhere('jenis_pembayaran', 'PELUNASAN');
+        $pembayaranLunasLangsung = $b->pembayaran->firstWhere('jenis_pembayaran', 'LUNAS_LANGSUNG');
+        $otherPrior = $b->pembayaran->whereNotIn('jenis_pembayaran', ['PELUNASAN'])->sortBy('id_pembayaran')->first();
+
+        $hasDpFlow = (strtolower($b->opsi_pembayaran ?? '') === 'dp')
+            || (bool)$pembayaranDp
+            || ((bool)$pembayaranPelunasan && !$pembayaranLunasLangsung);
+
+        $metodeDp = null;
+        $metodePelunasan = null;
+
+        if ($hasDpFlow) {
+            $metodeDp = $pembayaranDp
+                ? strtoupper($pembayaranDp->metode_bayar)
+                : ($b->metode_bayar_dp
+                    ? strtoupper($b->metode_bayar_dp)
+                    : ($otherPrior
+                        ? strtoupper($otherPrior->metode_bayar)
+                        : ($b->metode_bayar_terakhir
+                            ? strtoupper(trim(preg_replace('/\s*\(DP\).*/i', '', $b->metode_bayar_terakhir)))
+                            : 'TUNAI')));
+
+            if ($pembayaranPelunasan) {
+                $metodePelunasan = strtoupper($pembayaranPelunasan->metode_bayar);
+            } elseif (strtoupper($b->status_pembayaran ?? '') === 'LUNAS' && !empty($b->metode_bayar_pelunasan)) {
+                $metodePelunasan = strtoupper($b->metode_bayar_pelunasan);
+            }
+        }
+
+        if ($hasDpFlow && $metodeDp && $metodePelunasan) {
+            $metodeBayarDisplay = "{$metodeDp} (DP) • {$metodePelunasan} (Pelunasan)";
+        } elseif ($hasDpFlow && $metodeDp) {
+            $metodeBayarDisplay = "{$metodeDp} (DP)";
+        } else {
+            $metodeBayarDisplay = strtoupper($b->metode_bayar_terakhir ?: ($b->pembayaran->first()?->metode_bayar ?? 'TUNAI'));
+        }
+
+        $dpNominal = (float)$b->total_dp;
+        if ($hasDpFlow && $dpNominal <= 0) {
+            if ($pembayaranDp) {
+                $dpNominal = (float)$pembayaranDp->jumlah_bayar;
+            } elseif ($pembayaranPelunasan) {
+                $dpNominal = max(0, (float)$b->total_tagihan - (float)$pembayaranPelunasan->jumlah_bayar);
+            }
+        }
+
+        $pelunasanNominal = $pembayaranPelunasan
+            ? (float)$pembayaranPelunasan->jumlah_bayar
+            : max(0, (float)$b->total_tagihan - $dpNominal);
+
+        return [
+            'has_dp_flow' => $hasDpFlow,
+            'has_pelunasan' => (bool)$pembayaranPelunasan || ($hasDpFlow && strtoupper($b->status_pembayaran ?? '') === 'LUNAS'),
+            'metode_dp' => $metodeDp,
+            'metode_pelunasan' => $metodePelunasan,
+            'metode_display' => $metodeBayarDisplay,
+            'pembayaran_dp' => $pembayaranDp,
+            'pembayaran_pelunasan' => $pembayaranPelunasan,
+            'other_prior' => $otherPrior,
+            'dp_nominal' => $dpNominal,
+            'pelunasan_nominal' => $pelunasanNominal,
+        ];
+    }
+
+    /**
+     * Mengambil daftar data nota transaksi untuk tabel di data-nota
      */
     public function index(Request $request)
     {
@@ -21,7 +90,6 @@ class DataNotaController extends Controller
                 ->orderByRaw('COALESCE(updated_at, created_at) DESC')
                 ->orderByDesc('id_booking');
 
-            // Pencarian kata kunci (no_nota, nama pelanggan, nama kasir)
             if ($request->has('q') && !empty($request->q)) {
                 $q = $request->q;
                 $query->where(function ($sub) use ($q) {
@@ -35,12 +103,10 @@ class DataNotaController extends Controller
                 });
             }
 
-            // Filter Status (LUNAS, DP)
             if ($request->has('status') && !empty($request->status) && $request->status !== 'SEMUA') {
                 $query->where('status_pembayaran', strtoupper($request->status));
             }
 
-            // Filter Bulan & Tahun
             if ($request->has('month') && !empty($request->month)) {
                 $query->whereMonth('tgl_transaksi', $request->month);
             }
@@ -51,24 +117,7 @@ class DataNotaController extends Controller
             $bookings = $query->get();
 
             $formatted = $bookings->map(function ($b) {
-                // Evaluasi 2 metode pembayaran jika transaksi awal adalah DP
-                $pembayaranDp = $b->pembayaran->firstWhere('jenis_pembayaran', 'DP');
-                $pembayaranPelunasan = $b->pembayaran->firstWhere('jenis_pembayaran', 'PELUNASAN');
-
-                $metodeDp = $pembayaranDp ? strtoupper($pembayaranDp->metode_bayar) : ($b->metode_bayar_dp ? strtoupper($b->metode_bayar_dp) : null);
-                $metodePelunasan = $pembayaranPelunasan ? strtoupper($pembayaranPelunasan->metode_bayar) : ($b->metode_bayar_pelunasan ? strtoupper($b->metode_bayar_pelunasan) : null);
-
-                if ($metodeDp && $metodePelunasan) {
-                    if ($metodeDp === $metodePelunasan) {
-                        $metodeBayarDisplay = "{$metodeDp} (DP & Pelunasan)";
-                    } else {
-                        $metodeBayarDisplay = "{$metodeDp} (DP) • {$metodePelunasan} (Pelunasan)";
-                    }
-                } elseif ($metodeDp) {
-                    $metodeBayarDisplay = "{$metodeDp} (DP)";
-                } else {
-                    $metodeBayarDisplay = strtoupper($b->metode_bayar_terakhir ?? ($b->pembayaran->first()?->metode_bayar ?? 'TUNAI'));
-                }
+                $payInfo = $this->resolvePaymentInfo($b);
 
                 return [
                     'id_booking' => $b->id_booking,
@@ -77,17 +126,21 @@ class DataNotaController extends Controller
                     'waktu' => $b->tgl_transaksi ? strtoupper($b->tgl_transaksi->format('d M y H:i')) : '-',
                     'kasir' => $b->user ? strtoupper($b->user->nama_lengkap) : 'KASIR',
                     'customer' => $b->pelanggan ? strtoupper($b->pelanggan->nama_pelanggan) : 'PELANGGAN',
-                    'total_dp' => (float)$b->total_dp,
-                    'total_dp_formatted' => 'RP ' . number_format($b->total_dp, 0, ',', '.'),
+                    'total_dp' => $payInfo['dp_nominal'],
+                    'total_dp_formatted' => 'RP ' . number_format($payInfo['dp_nominal'], 0, ',', '.'),
+                    'pelunasan_nominal' => $payInfo['pelunasan_nominal'],
+                    'pelunasan_nominal_formatted' => 'RP ' . number_format($payInfo['pelunasan_nominal'], 0, ',', '.'),
                     'total_tagihan' => (float)$b->total_tagihan,
                     'total_tagihan_formatted' => 'RP ' . number_format($b->total_tagihan, 0, ',', '.'),
                     'bayar' => (float)$b->total_bayar,
                     'bayar_formatted' => 'RP ' . number_format($b->total_bayar, 0, ',', '.'),
                     'sisa_tagihan' => (float)$b->sisa_tagihan,
                     'sisa_tagihan_formatted' => $b->sisa_tagihan > 0 ? number_format($b->sisa_tagihan, 0, ',', '.') : '0',
-                    'metode_bayar' => $metodeBayarDisplay,
-                    'metode_bayar_dp' => $metodeDp,
-                    'metode_bayar_pelunasan' => $metodePelunasan,
+                    'metode_bayar' => $payInfo['metode_display'],
+                    'metode_bayar_dp' => $payInfo['metode_dp'],
+                    'metode_bayar_pelunasan' => $payInfo['metode_pelunasan'],
+                    'has_dp_flow' => $payInfo['has_dp_flow'],
+                    'has_pelunasan' => $payInfo['has_pelunasan'],
                     'status' => strtoupper($b->status_pembayaran),
                     'status_sewa' => $b->status_sewa,
                 ];
@@ -107,15 +160,16 @@ class DataNotaController extends Controller
     }
 
     /**
-     * Mengambil detail lengkap nota transaksi untuk pages/nota.html
+     * Mengambil detail lengkap nota transaksi untuk halaman struk nota
      */
     public function show($id)
     {
         try {
             $query = Booking::with([
-                'pelanggan.kecamatan',
+                'pelanggan',
                 'user',
                 'details.produk',
+                'details.unit',
                 'pembayaran.user',
             ]);
 
@@ -127,12 +181,11 @@ class DataNotaController extends Controller
                     ->firstOrFail();
             }
 
+            $payInfo = $this->resolvePaymentInfo($booking);
             $pembayaranTerakhir = $booking->pembayaran->sortByDesc('id_pembayaran')->first();
-            $pembayaranDp = $booking->pembayaran->firstWhere('jenis_pembayaran', 'DP');
-            $pembayaranPelunasan = $booking->pembayaran->firstWhere('jenis_pembayaran', 'PELUNASAN');
-
-            $metodeDp = $pembayaranDp ? strtoupper($pembayaranDp->metode_bayar) : ($booking->metode_bayar_dp ? strtoupper($booking->metode_bayar_dp) : null);
-            $metodePelunasan = $pembayaranPelunasan ? strtoupper($pembayaranPelunasan->metode_bayar) : ($booking->metode_bayar_pelunasan ? strtoupper($booking->metode_bayar_pelunasan) : null);
+            $pembayaranDp = $payInfo['pembayaran_dp'];
+            $pembayaranPelunasan = $payInfo['pembayaran_pelunasan'];
+            $otherPrior = $payInfo['other_prior'];
 
             $items = $booking->details->map(function ($d) {
                 $unitStr = $d->nama_unit ?: ($d->unit ? $d->unit->nama_unit : '');
@@ -150,6 +203,42 @@ class DataNotaController extends Controller
                 ];
             });
 
+            $dpRecord = $pembayaranDp ?: ($payInfo['has_dp_flow'] ? $otherPrior : null);
+            $dpDetail = null;
+            if ($payInfo['has_dp_flow']) {
+                $dpNom = $payInfo['dp_nominal'];
+                $dpUang = $dpRecord ? (float)$dpRecord->uang_diterima : $dpNom;
+                $dpKembali = $dpRecord ? (float)$dpRecord->kembalian : 0;
+                $dpWaktu = ($dpRecord && $dpRecord->tgl_bayar)
+                    ? $dpRecord->tgl_bayar->format('d M y H:i')
+                    : ($booking->tgl_transaksi ? $booking->tgl_transaksi->format('d M y H:i') : '-');
+
+                $dpDetail = [
+                    'metode' => $payInfo['metode_dp'] ?: 'TUNAI',
+                    'nominal' => $dpNom,
+                    'nominal_formatted' => number_format($dpNom, 0, ',', '.'),
+                    'uang_diterima' => $dpUang,
+                    'uang_diterima_formatted' => number_format($dpUang, 0, ',', '.'),
+                    'kembalian' => $dpKembali,
+                    'kembalian_formatted' => number_format($dpKembali, 0, ',', '.'),
+                    'waktu' => $dpWaktu,
+                ];
+            }
+
+            $pelunasanDetail = null;
+            if ($pembayaranPelunasan) {
+                $pelunasanDetail = [
+                    'metode' => strtoupper($pembayaranPelunasan->metode_bayar),
+                    'nominal' => (float)$pembayaranPelunasan->jumlah_bayar,
+                    'nominal_formatted' => number_format($pembayaranPelunasan->jumlah_bayar, 0, ',', '.'),
+                    'uang_diterima' => (float)$pembayaranPelunasan->uang_diterima,
+                    'uang_diterima_formatted' => number_format($pembayaranPelunasan->uang_diterima, 0, ',', '.'),
+                    'kembalian' => (float)$pembayaranPelunasan->kembalian,
+                    'kembalian_formatted' => number_format($pembayaranPelunasan->kembalian, 0, ',', '.'),
+                    'waktu' => $pembayaranPelunasan->tgl_bayar ? $pembayaranPelunasan->tgl_bayar->format('d M y H:i') : '-',
+                ];
+            }
+
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -158,7 +247,7 @@ class DataNotaController extends Controller
                     'no_booking' => $booking->no_booking,
                     'waktu' => $booking->tgl_transaksi ? $booking->tgl_transaksi->format('d M y H:i') : '-',
                     'kasir' => $booking->user ? $booking->user->nama_lengkap : 'Ahmad Rivaldy',
-                    'customer' => $booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Cordelia',
+                    'customer' => $booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Pelanggan',
                     'customer_telepon' => $booking->pelanggan ? $booking->pelanggan->no_telepon : '-',
                     'customer_alamat' => $booking->pelanggan ? $booking->pelanggan->alamat_lengkap : '-',
                     'items' => $items,
@@ -167,41 +256,25 @@ class DataNotaController extends Controller
                     'subtotal_formatted' => number_format($booking->subtotal_produk, 0, ',', '.'),
                     'total_harga_sewa' => (float)$booking->total_tagihan,
                     'total_harga_sewa_formatted' => number_format($booking->total_tagihan, 0, ',', '.'),
-                    'opsi_pembayaran' => strtolower($booking->opsi_pembayaran ?? 'lunas'),
+                    'opsi_pembayaran' => $payInfo['has_dp_flow'] ? 'dp' : 'lunas',
+                    'has_dp_flow' => $payInfo['has_dp_flow'],
+                    'has_pelunasan' => $payInfo['has_pelunasan'],
                     'status_pembayaran' => strtoupper($booking->status_pembayaran),
-                    'total_dp' => (float)$booking->total_dp,
-                    'total_dp_formatted' => 'Rp ' . number_format($booking->total_dp, 0, ',', '.'),
-                    'pelunasan_nominal' => (float)$booking->sisa_tagihan,
+                    'total_dp' => $payInfo['dp_nominal'],
+                    'total_dp_formatted' => 'Rp ' . number_format($payInfo['dp_nominal'], 0, ',', '.'),
+                    'pelunasan_nominal' => $payInfo['pelunasan_nominal'],
                     'sisa_bayar' => (float)$booking->sisa_tagihan,
                     'sisa_bayar_formatted' => $booking->sisa_tagihan <= 0 ? 'Rp 0 (LUNAS)' : 'Rp ' . number_format($booking->sisa_tagihan, 0, ',', '.'),
                     'total_bersih_terbayar' => (float)$booking->total_bayar,
                     'total_bersih_terbayar_formatted' => number_format($booking->total_bayar, 0, ',', '.'),
-                    'metode_bayar' => $booking->metode_bayar_terakhir,
-                    'metode_bayar_dp' => $metodeDp,
-                    'metode_bayar_pelunasan' => $metodePelunasan,
-                    'is_dua_metode' => (bool)($metodeDp && $metodePelunasan),
-                    'pembayaran_dp_detail' => $pembayaranDp ? [
-                        'metode' => strtoupper($pembayaranDp->metode_bayar),
-                        'nominal' => (float)$pembayaranDp->jumlah_bayar,
-                        'nominal_formatted' => number_format($pembayaranDp->jumlah_bayar, 0, ',', '.'),
-                        'uang_diterima' => (float)$pembayaranDp->uang_diterima,
-                        'uang_diterima_formatted' => number_format($pembayaranDp->uang_diterima, 0, ',', '.'),
-                        'kembalian' => (float)$pembayaranDp->kembalian,
-                        'kembalian_formatted' => number_format($pembayaranDp->kembalian, 0, ',', '.'),
-                        'waktu' => $pembayaranDp->tgl_bayar ? $pembayaranDp->tgl_bayar->format('d M y H:i') : '-',
-                    ] : null,
-                    'pembayaran_pelunasan_detail' => $pembayaranPelunasan ? [
-                        'metode' => strtoupper($pembayaranPelunasan->metode_bayar),
-                        'nominal' => (float)$pembayaranPelunasan->jumlah_bayar,
-                        'nominal_formatted' => number_format($pembayaranPelunasan->jumlah_bayar, 0, ',', '.'),
-                        'uang_diterima' => (float)$pembayaranPelunasan->uang_diterima,
-                        'uang_diterima_formatted' => number_format($pembayaranPelunasan->uang_diterima, 0, ',', '.'),
-                        'kembalian' => (float)$pembayaranPelunasan->kembalian,
-                        'kembalian_formatted' => number_format($pembayaranPelunasan->kembalian, 0, ',', '.'),
-                        'waktu' => $pembayaranPelunasan->tgl_bayar ? $pembayaranPelunasan->tgl_bayar->format('d M y H:i') : '-',
-                    ] : null,
-                    'uang_diterima' => $pembayaranTerakhir ? (float)$pembayaranTerakhir->uang_diterima : $booking->total_bayar,
-                    'uang_diterima_formatted' => number_format($pembayaranTerakhir ? $pembayaranTerakhir->uang_diterima : $booking->total_bayar, 0, ',', '.'),
+                    'metode_bayar' => $payInfo['metode_display'],
+                    'metode_bayar_dp' => $payInfo['metode_dp'],
+                    'metode_bayar_pelunasan' => $payInfo['metode_pelunasan'],
+                    'is_dua_metode' => (bool)($payInfo['metode_dp'] && $payInfo['metode_pelunasan']),
+                    'pembayaran_dp_detail' => $dpDetail,
+                    'pembayaran_pelunasan_detail' => $pelunasanDetail,
+                    'uang_diterima' => $pembayaranTerakhir ? (float)$pembayaranTerakhir->uang_diterima : (float)$booking->total_bayar,
+                    'uang_diterima_formatted' => number_format($pembayaranTerakhir ? $pembayaranTerakhir->uang_diterima : (float)$booking->total_bayar, 0, ',', '.'),
                     'kembalian' => $pembayaranTerakhir ? (float)$pembayaranTerakhir->kembalian : 0,
                     'kembalian_formatted' => number_format($pembayaranTerakhir ? $pembayaranTerakhir->kembalian : 0, 0, ',', '.'),
                     'riwayat_pembayaran' => $booking->pembayaran->map(function ($p) {
@@ -224,7 +297,7 @@ class DataNotaController extends Controller
     }
 
     /**
-     * Memproses pelunasan transaksi pembayaran di modal pages/data-nota.html
+     * Memproses pelunasan transaksi pembayaran di modal data-nota
      */
     public function bayar(Request $request)
     {
@@ -237,7 +310,7 @@ class DataNotaController extends Controller
         try {
             DB::beginTransaction();
 
-            $booking = Booking::findOrFail($request->id_booking);
+            $booking = Booking::with('pembayaran')->findOrFail($request->id_booking);
 
             if ($booking->status_pembayaran === 'LUNAS' || $booking->sisa_tagihan <= 0) {
                 return response()->json([
@@ -257,15 +330,29 @@ class DataNotaController extends Controller
                 ], 422);
             }
 
+            // Catat metode bayar DP sebelum trigger menimpa metode_bayar_terakhir
+            $existingDp = $booking->pembayaran->firstWhere('jenis_pembayaran', 'DP');
+            $otherPrior = $booking->pembayaran->whereNotIn('jenis_pembayaran', ['PELUNASAN'])->sortBy('id_pembayaran')->first();
+            $dpMethod = $existingDp
+                ? strtoupper($existingDp->metode_bayar)
+                : ($booking->metode_bayar_dp
+                    ? strtoupper($booking->metode_bayar_dp)
+                    : ($otherPrior
+                        ? strtoupper($otherPrior->metode_bayar)
+                        : ($booking->metode_bayar_terakhir
+                            ? strtoupper(trim(preg_replace('/\s*\(DP\).*/i', '', $booking->metode_bayar_terakhir)))
+                            : 'TUNAI')));
+
+            $dpNominalExisting = (float)$booking->total_dp > 0
+                ? (float)$booking->total_dp
+                : ($existingDp ? (float)$existingDp->jumlah_bayar : max(0, (float)$booking->total_tagihan - $sisaBayar));
+
             $kembalian = max(0, $uangDiterima - $sisaBayar);
-            $idUser = auth()->id() ?? 2; // Default kasir Ivan jika tanpa session auth
+            $idUser = auth()->id() ?? 2;
 
             $noBukti = 'PAY-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
-            // Simpan pembayaran pelunasan
-            // Catatan: Trigger MySQL trg_after_insert_pembayaran_transaksi akan otomatis meng-update
-            // booking.total_bayar, booking.sisa_tagihan, status_pembayaran = 'LUNAS', serta mencatat ke laporan_pemasukan!
-            $pembayaran = PembayaranTransaksi::create([
+            PembayaranTransaksi::create([
                 'no_bukti_bayar' => $noBukti,
                 'id_booking' => $booking->id_booking,
                 'tgl_bayar' => now(),
@@ -275,13 +362,19 @@ class DataNotaController extends Controller
                 'kembalian' => $kembalian,
                 'metode_bayar' => $metode,
                 'id_user' => $idUser,
-                'keterangan' => 'Pelunasan pelunasan sewa via ' . $metode,
+                'keterangan' => 'Pelunasan sewa via ' . $metode,
             ]);
 
-            DB::commit();
-
-            // Refresh data booking terbaru
+            // Refresh setelah trigger MySQL selesai, lalu simpan kedua metode pembayaran DP & Pelunasan
             $booking->refresh();
+            $booking->opsi_pembayaran = 'dp';
+            $booking->total_dp = $dpNominalExisting;
+            $booking->metode_bayar_dp = $dpMethod;
+            $booking->metode_bayar_pelunasan = $metode;
+            $booking->metode_bayar_terakhir = "{$dpMethod} (DP) • {$metode} (Pelunasan)";
+            $booking->save();
+
+            DB::commit();
 
             return response()->json([
                 'status' => 'success',
@@ -292,6 +385,8 @@ class DataNotaController extends Controller
                     'status_pembayaran' => $booking->status_pembayaran,
                     'total_bayar' => (float)$booking->total_bayar,
                     'sisa_tagihan' => (float)$booking->sisa_tagihan,
+                    'metode_bayar_dp' => $dpMethod,
+                    'metode_bayar_pelunasan' => $metode,
                     'kembalian' => $kembalian,
                     'no_bukti_bayar' => $noBukti,
                 ],

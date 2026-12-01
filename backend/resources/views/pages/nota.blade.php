@@ -204,6 +204,10 @@
         <span>Cetak Struk SBF</span>
       </button>
 
+      <a href="#" id="btnSwitchReceiptType" class="btn-back-kasir" style="display: none; background: #ecfdf5; color: #065f46; border-color: #a7f3d0;">
+        <span id="btnSwitchReceiptLabel">Lihat Nota Lainnya</span>
+      </a>
+
       <a href="{{ url('/data-nota') }}" class="btn-back-kasir">
         <span>Kembali</span>
       </a>
@@ -212,12 +216,14 @@
 
   <!-- Dynamic Receipt Hydration Script -->
   <script>
+    let activeViewType = null;
+
     window.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
       const bookingId = urlParams.get('id');
-      const viewType = urlParams.get('type');
+      activeViewType = (urlParams.get('type') || '').toLowerCase() || null;
 
-      // 1. Jika ada parameter ?id=... coba muat langsung data real dari Laravel API
+      // 1. Jika ada parameter ?id=... muat langsung data real dari Laravel API
       if (bookingId) {
         loadNotaFromApi(bookingId);
         return;
@@ -225,7 +231,7 @@
 
       // 2. Jika ada data transaksi aktif di localStorage (setelah checkout dari kasir)
       const stored = localStorage.getItem('sanggara_current_order');
-      if (stored && !viewType) {
+      if (stored && !activeViewType) {
         try {
           const order = JSON.parse(stored);
           if (order && order.items && order.items.length > 0) {
@@ -241,15 +247,9 @@
 
     async function loadNotaFromApi(id) {
       try {
-        const isOnline = await SanggaraAPI.isOnline();
-        if (!isOnline) {
-          fallbackFromLocalStorageOrOrder();
-          return;
-        }
-
         const res = await SanggaraAPI.getNotaDetail(id);
         if (res.status === 'success' && res.data) {
-          renderReceiptFromApiData(res.data);
+          renderReceiptFromApiData(res.data, activeViewType);
         } else {
           fallbackFromLocalStorageOrOrder();
         }
@@ -272,10 +272,20 @@
       }
     }
 
-    function renderReceiptFromApiData(data) {
+    function renderReceiptFromApiData(data, viewType = null) {
+      const hasDpFlow = Boolean(data.has_dp_flow || data.opsi_pembayaran === 'dp' || data.is_dua_metode);
+      const hasPelunasan = Boolean(data.has_pelunasan || data.status_pembayaran === 'LUNAS');
+      const forceDpView = (viewType === 'dp') && hasDpFlow;
+      const isLunasView = !forceDpView && (data.status_pembayaran === 'LUNAS' || data.sisa_bayar <= 0);
+
+      const dpDetail = data.pembayaran_dp_detail || null;
+      const pelunasanDetail = data.pembayaran_pelunasan_detail || null;
+
       document.getElementById('customerName').textContent = data.customer || 'Pelanggan';
-      document.getElementById('notaNum').textContent = data.no_nota || '-';
-      document.getElementById('notaTime').textContent = data.waktu || '-';
+      document.getElementById('notaNum').textContent = (data.no_nota || '-') + (forceDpView ? ' (DP)' : '');
+      document.getElementById('notaTime').textContent = forceDpView
+        ? ((dpDetail && dpDetail.waktu) || data.waktu || '-')
+        : ((pelunasanDetail && pelunasanDetail.waktu) || data.waktu || '-');
       document.getElementById('bookingNum').textContent = data.no_booking || '1';
       document.getElementById('kasirName').textContent = data.kasir || 'Amanah Solusi';
 
@@ -301,9 +311,7 @@
       document.getElementById('subtotalVal').textContent = data.subtotal_formatted;
       document.getElementById('totalSewaVal').textContent = data.total_harga_sewa_formatted;
 
-      const isLunas = data.status_pembayaran === 'LUNAS' || data.sisa_bayar <= 0;
-
-      if (isLunas) {
+      if (isLunasView) {
         document.getElementById('statusPembayaranRow').style.display = 'flex';
         const badgeLunas = document.getElementById('statusPembayaranRow').querySelector('.badge-lunas-receipt');
         if (badgeLunas) {
@@ -311,8 +319,7 @@
           badgeLunas.className = 'badge-lunas-receipt';
         }
 
-        // Tampilkan DP hanya jika sebelumnya ada pembayaran bertahap (DP)
-        const hasPriorDp = (data.riwayat_pembayaran && data.riwayat_pembayaran.length > 1) || (data.opsi_pembayaran === 'dp');
+        const hasPriorDp = hasDpFlow || (data.riwayat_pembayaran && data.riwayat_pembayaran.length > 1);
 
         if (hasPriorDp) {
           document.getElementById('dpTerbayarRow').style.display = 'flex';
@@ -321,7 +328,7 @@
 
           document.getElementById('pelunasanHariIniRow').style.display = 'flex';
           document.getElementById('pelunasanHariIniRow').querySelector('span:first-child').textContent = 'Pelunasan Hari Ini';
-          const pelunasanVal = data.total_harga_sewa - data.total_dp;
+          const pelunasanVal = pelunasanDetail ? pelunasanDetail.nominal : Math.max(0, data.total_harga_sewa - data.total_dp);
           document.getElementById('pelunasanHariIniVal').textContent = '+ Rp ' + Number(pelunasanVal).toLocaleString('id-ID');
         } else {
           document.getElementById('dpTerbayarRow').style.display = 'none';
@@ -334,7 +341,7 @@
         document.getElementById('sisaBayarNote').style.display = 'none';
 
         const rowDp = document.getElementById('rowMetodeDp');
-        if (data.is_dua_metode || (data.metode_bayar_dp && data.metode_bayar_pelunasan)) {
+        if (hasPriorDp && (data.metode_bayar_dp || data.metode_bayar_pelunasan)) {
           if (rowDp) {
             rowDp.style.display = 'flex';
             document.getElementById('paymentDpMethodLabel').textContent = 'Metode Bayar DP';
@@ -342,7 +349,7 @@
             document.getElementById('dpReceivedMethodVal').textContent = mDp + (mDp === 'TUNAI' ? ' (Cash)' : '');
           }
           document.getElementById('paymentMethodLabel').textContent = 'Metode Pelunasan';
-          const mPel = (data.metode_bayar_pelunasan || data.metode_bayar || 'TUNAI').toUpperCase();
+          const mPel = (data.metode_bayar_pelunasan || (pelunasanDetail && pelunasanDetail.metode) || data.metode_bayar || 'TUNAI').toUpperCase();
           document.getElementById('tunaiReceivedVal').textContent = mPel + (mPel === 'TUNAI' ? ' (Cash)' : '');
         } else {
           if (rowDp) rowDp.style.display = 'none';
@@ -350,39 +357,65 @@
           const metodeStr = (data.metode_bayar || 'Tunai').toUpperCase();
           document.getElementById('tunaiReceivedVal').textContent = metodeStr + (metodeStr === 'TUNAI' ? ' (Cash)' : '');
         }
-        document.getElementById('totalReceivedVal').textContent = data.uang_diterima_formatted;
-        document.getElementById('kembalianVal').textContent = data.kembalian_formatted;
+
+        document.getElementById('totalReceivedVal').textContent = pelunasanDetail ? pelunasanDetail.uang_diterima_formatted : data.uang_diterima_formatted;
+        document.getElementById('kembalianVal').textContent = pelunasanDetail ? pelunasanDetail.kembalian_formatted : data.kembalian_formatted;
         document.getElementById('totalBersihRow').style.display = 'flex';
         document.getElementById('totalBersihVal').textContent = data.total_bersih_terbayar_formatted;
 
         document.getElementById('policyBox').innerHTML = `Pastikan Pesanan Anda Sudah Sesuai. Pembayaran telah Lunas 100%. Pengembalian sewa tepat waktu maksimal 1 hari setelah hari pemakaian acara (H+1).`;
-        document.getElementById('footerPaymentStatus').textContent = `Terbayar (LUNAS) ${data.waktu}`;
+        const lunasTime = (pelunasanDetail && pelunasanDetail.waktu) || data.waktu || '';
+        document.getElementById('footerPaymentStatus').textContent = `Terbayar (LUNAS) ${lunasTime}`;
       } else {
-        // Tampilan DP
+        // Tampilan Nota DP (baik yang masih status DP maupun yang sudah lunas tapi melihat nota DP awal)
+        const dpNom = dpDetail ? dpDetail.nominal : data.total_dp;
+        const sisaSaatDp = Math.max(0, (data.total_harga_sewa || 0) - dpNom);
+
         document.getElementById('statusPembayaranRow').style.display = 'none';
 
         document.getElementById('dpTerbayarRow').style.display = 'flex';
         document.getElementById('dpTerbayarRow').querySelector('span:first-child').textContent = 'DP Sewa (25%)';
-        document.getElementById('dpTerbayarVal').textContent = data.total_dp_formatted;
+        document.getElementById('dpTerbayarVal').textContent = 'Rp ' + Number(dpNom).toLocaleString('id-ID');
 
         document.getElementById('pelunasanHariIniRow').style.display = 'flex';
         document.getElementById('pelunasanHariIniRow').querySelector('span:first-child').textContent = 'Total Tagihan Saat Ini';
-        document.getElementById('pelunasanHariIniVal').textContent = data.total_dp_formatted;
+        document.getElementById('pelunasanHariIniVal').textContent = 'Rp ' + Number(dpNom).toLocaleString('id-ID');
 
         document.getElementById('sisaBayarLabel').textContent = 'SISA BAYAR (Pelunasan)';
-        document.getElementById('sisaBayarVal').textContent = data.sisa_bayar_formatted;
+        document.getElementById('sisaBayarVal').textContent = 'Rp ' + Number(sisaSaatDp).toLocaleString('id-ID');
         document.getElementById('sisaBayarVal').className = '';
         document.getElementById('sisaBayarNote').style.display = 'block';
 
-        const metodeStr = (data.metode_bayar || 'Tunai').toUpperCase();
-        document.getElementById('paymentMethodLabel').textContent = metodeStr;
-        document.getElementById('tunaiReceivedVal').textContent = metodeStr + (metodeStr === 'TUNAI' ? ' (Cash)' : '');
-        document.getElementById('totalReceivedVal').textContent = data.uang_diterima_formatted;
-        document.getElementById('kembalianVal').textContent = data.kembalian_formatted;
+        const rowDp = document.getElementById('rowMetodeDp');
+        if (rowDp) rowDp.style.display = 'none';
+
+        const metodeDpStr = ((dpDetail && dpDetail.metode) || data.metode_bayar_dp || data.metode_bayar || 'TUNAI').toUpperCase();
+        document.getElementById('paymentMethodLabel').textContent = 'Metode Bayar DP';
+        document.getElementById('tunaiReceivedVal').textContent = metodeDpStr + (metodeDpStr === 'TUNAI' ? ' (Cash)' : '');
+        document.getElementById('totalReceivedVal').textContent = dpDetail ? dpDetail.uang_diterima_formatted : data.uang_diterima_formatted;
+        document.getElementById('kembalianVal').textContent = dpDetail ? dpDetail.kembalian_formatted : data.kembalian_formatted;
         document.getElementById('totalBersihRow').style.display = 'none';
 
         document.getElementById('policyBox').innerHTML = `Pastikan Pesanan Anda Sudah Sesuai &amp;<br>Untuk DP 100% Tidak Dapat Dikembalikan<br>Apabila Pesanan dibatalkan. Sisa sewa<br>wajib dilunasi saat pengambilan barang.`;
-        document.getElementById('footerPaymentStatus').textContent = `Terbayar (DP) ${data.waktu}`;
+        const dpTime = (dpDetail && dpDetail.waktu) || data.waktu || '';
+        document.getElementById('footerPaymentStatus').textContent = `Terbayar (DP) ${dpTime}`;
+      }
+
+      // Tombol switch cepat antara Nota DP <-> Nota Pelunasan
+      const switchBtn = document.getElementById('btnSwitchReceiptType');
+      const switchLbl = document.getElementById('btnSwitchReceiptLabel');
+      if (switchBtn && switchLbl && hasDpFlow && hasPelunasan) {
+        if (forceDpView) {
+          switchBtn.style.display = 'inline-flex';
+          switchBtn.href = `{{ url('/nota') }}?id=${data.id_booking}&type=pelunasan`;
+          switchLbl.textContent = 'Lihat Nota Pelunasan';
+        } else if (isLunasView) {
+          switchBtn.style.display = 'inline-flex';
+          switchBtn.href = `{{ url('/nota') }}?id=${data.id_booking}&type=dp`;
+          switchLbl.textContent = 'Lihat Nota DP';
+        }
+      } else if (switchBtn) {
+        switchBtn.style.display = 'none';
       }
 
       const footerPrinter = document.getElementById('footerPrinter');

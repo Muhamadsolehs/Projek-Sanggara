@@ -251,34 +251,50 @@
     </div>
   </div>
 
+  <!-- Popup Pilihan Nota (Nota DP vs Nota Pelunasan) -->
+  <div class="modal-backdrop" id="detailChoiceModalBackdrop" style="display: none;">
+    <div class="bayar-modal-card" role="dialog" aria-modal="true" style="max-width: 460px;">
+      <div class="bayar-modal-header" style="align-items: flex-start;">
+        <div>
+          <span class="bayar-modal-title" style="display: block; font-size: 16px;">Pilih Nota Transaksi</span>
+          <span id="detailChoiceSubtitle" style="font-size: 12px; color: #64748b; font-weight: 500;">Transaksi menggunakan DP & Pelunasan</span>
+        </div>
+        <button type="button" class="btn-modal-close" onclick="closeDetailChoiceModal()" aria-label="Tutup Modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div id="detailChoiceCardsContainer" style="display: flex; flex-direction: column; gap: 10px;">
+        <!-- Diisi dinamis oleh openDetailChoiceModal() -->
+      </div>
+    </div>
+  </div>
+
   <script>
     let currentBookingId = 2;
     let currentTagihan = 281250;
     let selectedMethod = 'Tunai';
     let searchDebounceTimer = null;
+    let allNotaRows = [];
 
     function formatRupiah(num) {
       return 'Rp ' + Number(num).toLocaleString('id-ID');
     }
 
-    // Memuat data real dari Backend Laravel 13 API
+    // Memuat data real dari Backend Laravel API
     async function loadDataNota(filters = {}) {
       const tbody = document.querySelector('.data-nota-table tbody');
       if (!tbody) return;
 
       try {
-        const isOnline = await SanggaraAPI.isOnline();
-        if (!isOnline) {
-          console.info('Backend Laravel 13 belum aktif di http://127.0.0.1:8000. Menampilkan data template awal.');
-          return;
-        }
-
         const res = await SanggaraAPI.getNotaList(filters);
         if (res.status === 'success' && Array.isArray(res.data)) {
+          allNotaRows = res.data;
           renderTableRows(res.data);
         }
       } catch (err) {
         console.error('Gagal mengambil data nota dari API:', err);
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 28px; color: #ef4444; font-weight: 500;">Gagal memuat data nota dari server. Pastikan server backend aktif.</td></tr>`;
       }
     }
 
@@ -299,22 +315,13 @@
 
         let metodeCellHtml = `<span class="badge-metode-pill pill-single">${row.metode_bayar || 'TUNAI'}</span>`;
         if (row.metode_bayar_dp && row.metode_bayar_pelunasan) {
-          if (row.metode_bayar_dp === row.metode_bayar_pelunasan) {
-            metodeCellHtml = `
-              <div class="metode-cell-wrapper">
-                <span class="badge-metode-pill pill-single">${row.metode_bayar_dp}</span>
-                <span style="font-size: 11px; color: #64748b; font-weight: 600;">(DP & Lunas)</span>
-              </div>
-            `;
-          } else {
-            metodeCellHtml = `
-              <div class="metode-cell-wrapper">
-                <span class="badge-metode-pill pill-dp" title="Metode Pembayaran DP">${row.metode_bayar_dp} <small>(DP)</small></span>
-                <span class="badge-metode-separator">+</span>
-                <span class="badge-metode-pill pill-pelunasan" title="Metode Pembayaran Pelunasan">${row.metode_bayar_pelunasan} <small>(Lunas)</small></span>
-              </div>
-            `;
-          }
+          metodeCellHtml = `
+            <div class="metode-cell-wrapper">
+              <span class="badge-metode-pill pill-dp" title="Metode Pembayaran DP">${row.metode_bayar_dp} <small>(DP)</small></span>
+              <span class="badge-metode-separator">+</span>
+              <span class="badge-metode-pill pill-pelunasan" title="Metode Pembayaran Pelunasan">${row.metode_bayar_pelunasan} <small>(LUNAS)</small></span>
+            </div>
+          `;
         } else if (row.metode_bayar_dp) {
           metodeCellHtml = `
             <div class="metode-cell-wrapper">
@@ -322,6 +329,10 @@
             </div>
           `;
         }
+
+        const detailBtnHtml = row.has_dp_flow
+          ? `<button type="button" id="linkDetailRow${row.id_booking}" class="pill-action pill-detail" onclick="openDetailChoiceModal(${row.id_booking})">DETAIL</button>`
+          : `<a href="{{ url('/nota') }}?id=${row.id_booking}" id="linkDetailRow${row.id_booking}" class="pill-action pill-detail">DETAIL</a>`;
 
         tr.innerHTML = `
           <td class="cell-bold">${row.no_nota}</td>
@@ -341,12 +352,70 @@
                 ? `<span class="pill-action pill-lunas">LUNAS</span>`
                 : `<button type="button" class="pill-action pill-bayar" id="btnBayarRow${row.id_booking}" onclick="openBayarModal('${row.no_nota}', ${row.id_booking}, ${row.sisa_tagihan}, '${row.customer}')">BAYAR</button>`
               }
-              <a href="{{ url('/nota') }}?id=${row.id_booking}" id="linkDetailRow${row.id_booking}" class="pill-action pill-detail">DETAIL</a>
+              ${detailBtnHtml}
             </div>
           </td>
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    function openDetailChoiceModal(idBooking) {
+      const row = allNotaRows.find(r => Number(r.id_booking) === Number(idBooking));
+      if (!row) {
+        window.location.href = `{{ url('/nota') }}?id=${idBooking}`;
+        return;
+      }
+
+      const subtitle = document.getElementById('detailChoiceSubtitle');
+      if (subtitle) {
+        subtitle.textContent = `${row.no_nota} • ${row.customer} (Total ${row.total_tagihan_formatted})`;
+      }
+
+      const container = document.getElementById('detailChoiceCardsContainer');
+      const metodeDp = row.metode_bayar_dp || 'TUNAI';
+      const dpCardHtml = `
+        <a href="{{ url('/nota') }}?id=${row.id_booking}&type=dp" class="nota-choice-card">
+          <div class="nota-choice-info">
+            <span class="nota-choice-title">1. Nota Pembayaran DP (Uang Muka)</span>
+            <span class="nota-choice-sub">Dibayar: ${row.total_dp_formatted} &bull; Metode: ${metodeDp}</span>
+          </div>
+          <span class="nota-choice-badge dp">NOTA DP</span>
+        </a>
+      `;
+
+      let pelunasanCardHtml = '';
+      if (row.has_pelunasan || row.status === 'LUNAS') {
+        const metodeLunas = row.metode_bayar_pelunasan || 'TUNAI';
+        const pelunasanAmt = row.pelunasan_nominal_formatted || formatRupiah(Math.max(0, row.total_tagihan - row.total_dp));
+        pelunasanCardHtml = `
+          <a href="{{ url('/nota') }}?id=${row.id_booking}&type=pelunasan" class="nota-choice-card">
+            <div class="nota-choice-info">
+              <span class="nota-choice-title">2. Nota Pelunasan (Lunas 100%)</span>
+              <span class="nota-choice-sub">Pelunasan: ${pelunasanAmt} &bull; Metode: ${metodeLunas}</span>
+            </div>
+            <span class="nota-choice-badge lunas">NOTA LUNAS</span>
+          </a>
+        `;
+      } else {
+        pelunasanCardHtml = `
+          <button type="button" class="nota-choice-card pending-lunas" onclick="closeDetailChoiceModal(); openBayarModal('${row.no_nota}', ${row.id_booking}, ${row.sisa_tagihan}, '${row.customer}')">
+            <div class="nota-choice-info">
+              <span class="nota-choice-title">2. Nota Pelunasan (Belum Dilunasi)</span>
+              <span class="nota-choice-sub">Sisa tagihan: RP ${row.sisa_tagihan_formatted} &bull; Klik untuk bayar pelunasan</span>
+            </div>
+            <span class="nota-choice-badge pending">BAYAR</span>
+          </button>
+        `;
+      }
+
+      container.innerHTML = dpCardHtml + pelunasanCardHtml;
+      document.getElementById('detailChoiceModalBackdrop').style.display = 'flex';
+    }
+
+    function closeDetailChoiceModal() {
+      const backdrop = document.getElementById('detailChoiceModalBackdrop');
+      if (backdrop) backdrop.style.display = 'none';
     }
 
     function handleSearchNota(keyword) {
@@ -415,41 +484,16 @@
       const uangVal = uangRaw ? parseInt(uangRaw, 10) : currentTagihan;
 
       try {
-        const isOnline = await SanggaraAPI.isOnline();
-        if (isOnline) {
-          // Kirim POST ke Backend Laravel 13 API
-          const res = await SanggaraAPI.bayarPelunasan({
-            id_booking: currentBookingId,
-            metode_bayar: selectedMethod.toUpperCase(),
-            uang_diterima: uangVal,
-          });
+        const res = await SanggaraAPI.bayarPelunasan({
+          id_booking: currentBookingId,
+          metode_bayar: selectedMethod.toUpperCase(),
+          uang_diterima: uangVal,
+        });
 
-          closeBayarModal();
-          showSanggaraToast(res.message, currentBookingId);
-          // Muat ulang data terbaru langsung dari database
-          await loadDataNota();
-        } else {
-          // Fallback UI instant jika backend sedang offline
-          const bayarCell = document.getElementById(`row${currentBookingId}BayarVal`) || document.getElementById('row2BayarVal');
-          const sisaCell = document.getElementById(`row${currentBookingId}SisaVal`) || document.getElementById('row2SisaVal');
-          const statusCell = document.getElementById(`row${currentBookingId}StatusVal`) || document.getElementById('row2StatusVal');
-          const metodeCell = document.getElementById(`row${currentBookingId}MetodeVal`) || document.getElementById('row2MetodeVal');
-          const actionCell = document.getElementById(`row${currentBookingId}ActionContainer`) || document.getElementById('row2ActionContainer');
-
-          if (bayarCell && sisaCell && statusCell && actionCell) {
-            bayarCell.textContent = 'RP 375.000';
-            sisaCell.textContent = '0';
-            metodeCell.textContent = selectedMethod.toUpperCase();
-            statusCell.textContent = 'LUNAS';
-
-            actionCell.innerHTML = `
-              <span class="pill-action pill-lunas">LUNAS</span>
-              <a href="{{ url('/nota') }}?id=${currentBookingId}" class="pill-action pill-detail">DETAIL</a>
-            `;
-          }
-          closeBayarModal();
-          showSanggaraToast(`Pelunasan booking #${currentBookingId} senilai ${formatRupiah(currentTagihan)} via ${selectedMethod} berhasil diproses!`, currentBookingId);
-        }
+        closeBayarModal();
+        showSanggaraToast(res.message, currentBookingId);
+        // Muat ulang data terbaru langsung dari database
+        await loadDataNota();
       } catch (err) {
         alert(err.message || 'Gagal memproses pembayaran pelunasan.');
       }
@@ -464,7 +508,7 @@
       toast.innerHTML = `
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
         <span>${message}</span>
-        <a href="{{ url('/nota') }}?id=${idBooking}" class="toast-link">Lihat Struk &rarr;</a>
+        <a href="{{ url('/nota') }}?id=${idBooking}&type=pelunasan" class="toast-link">Lihat Struk &rarr;</a>
       `;
 
       document.body.appendChild(toast);
@@ -482,12 +526,17 @@
       if (e.target === backdrop) {
         closeBayarModal();
       }
+      const choiceBackdrop = document.getElementById('detailChoiceModalBackdrop');
+      if (e.target === choiceBackdrop) {
+        closeDetailChoiceModal();
+      }
     });
 
     // Close on Escape key
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeBayarModal();
+        closeDetailChoiceModal();
       }
     });
 
