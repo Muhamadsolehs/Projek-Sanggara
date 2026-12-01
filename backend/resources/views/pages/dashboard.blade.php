@@ -137,6 +137,17 @@
           </button>
         </div>
 
+        @php
+          $dashCards = $dashboard['cards'] ?? null;
+          $dashSk = $dashCards['surplus_keuangan'] ?? null;
+          $dashTb = $dashCards['transaksi_booking'] ?? null;
+          $dashPt = $dashCards['pasar_terbesar'] ?? null;
+          $dashKs = $dashCards['kesiapan_stok'] ?? null;
+          $dashCashflow = $dashboard['arus_kas_12_bulan'] ?? [];
+          $dashTopKec = $dashboard['top_kecamatan'] ?? [];
+          $dashHighlights = $dashboard['highlights'] ?? null;
+        @endphp
+
         <!-- 4 KPI Metrics -->
         <div class="stat-cards-grid">
           <div class="stat-card">
@@ -146,10 +157,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="6" y1="8" x2="6" y2="8"></line><line x1="10" y1="8" x2="18" y2="8"></line><line x1="6" y1="12" x2="6" y2="12"></line><line x1="10" y1="12" x2="18" y2="12"></line><line x1="6" y1="16" x2="6" y2="16"></line><line x1="10" y1="16" x2="18" y2="16"></line></svg>
               </div>
             </div>
-            <div class="stat-value" id="dashSurplusVal">Rp 164.300.000</div>
-            <div class="stat-footer success" id="dashSurplusFooter">
+            <div class="stat-value" id="dashSurplusVal">{{ $dashSk ? $dashSk['formatted'] : 'Memuat...' }}</div>
+            <div class="stat-footer {{ $dashSk ? ($dashSk['is_positive'] ? 'success' : 'danger') : '' }}" id="dashSurplusFooter">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-              <span>Margin 66,1% • Rp 248,5 jt</span>
+              <span>{{ $dashSk ? "Masuk: {$dashSk['total_pemasukan_formatted']} • Keluar: {$dashSk['total_pengeluaran_formatted']}" : 'Menghubungkan ke database...' }}</span>
             </div>
           </div>
 
@@ -160,10 +171,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
               </div>
             </div>
-            <div class="stat-value" id="dashBookingVal">602 Transaksi</div>
+            <div class="stat-value" id="dashBookingVal">{{ $dashTb ? "{$dashTb['total']} Transaksi" : 'Memuat...' }}</div>
             <div class="stat-footer success" id="dashBookingFooter">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              <span>94,2% Lunas • 5,8% DP (25%)</span>
+              <span>{{ $dashTb ? "{$dashTb['persen_lunas']} Lunas • {$dashTb['persen_dp']} DP (25%)" : 'Memuat rincian...' }}</span>
             </div>
           </div>
 
@@ -174,10 +185,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
               </div>
             </div>
-            <div class="stat-value" id="dashPasarVal">Kec. Purwakarta</div>
+            <div class="stat-value" id="dashPasarVal">{{ $dashPt ? $dashPt['nama_kecamatan'] : 'Memuat...' }}</div>
             <div class="stat-footer" id="dashPasarFooter">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              <span>148 Booking (24,6% total)</span>
+              <span>{{ $dashPt ? "{$dashPt['total_booking']} Booking ({$dashPt['persentase_pasar']} total)" : 'Memuat kecamatan...' }}</span>
             </div>
           </div>
 
@@ -188,10 +199,10 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>
               </div>
             </div>
-            <div class="stat-value" id="dashStokVal">11 / 11 Item</div>
+            <div class="stat-value" id="dashStokVal">{{ $dashKs ? "{$dashKs['siap_sewa']} / {$dashKs['total_unit']} Unit" : 'Memuat...' }}</div>
             <div class="stat-footer success" id="dashStokFooter">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              <span>100% Siap Sewa • 0 Disewa</span>
+              <span>{{ $dashKs ? "{$dashKs['persen_siap']} Siap • {$dashKs['disewa']} Disewa • {$dashKs['cuci']} Cuci" : 'Memuat unit...' }}</span>
             </div>
           </div>
         </div>
@@ -210,108 +221,37 @@
 
             <!-- Visual Bar Chart -->
             <div class="cashflow-chart-container" id="cashflowChartContainer">
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Jan</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Feb</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Mar</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Apr</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Mei</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Jun</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Jul</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Agu</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Sep</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Okt</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 60px;"></div>
-                  <div class="bar bar-red" style="height: 120px;"></div>
-                </div>
-                <span class="month-label">Nov</span>
-              </div>
-              <div class="chart-month-col">
-                <div class="bars-pair">
-                  <div class="bar bar-green" style="height: 20px;"></div>
-                  <div class="bar bar-red" style="height: 20px;"></div>
-                </div>
-                <span class="month-label">Des</span>
-              </div>
+              @if(count($dashCashflow) > 0)
+                @foreach($dashCashflow as $m)
+                  <div class="chart-month-col">
+                    <div class="bars-pair">
+                      <div class="bar bar-green" style="height: {{ $m['bar_in_height'] }}px;" title="Pemasukan {{ $m['nama_bulan'] }}: {{ $m['pemasukan_formatted'] }}"></div>
+                      <div class="bar bar-red" style="height: {{ $m['bar_out_height'] }}px;" title="Pengeluaran {{ $m['nama_bulan'] }}: {{ $m['pengeluaran_formatted'] }}"></div>
+                    </div>
+                    <span class="month-label">{{ $m['nama_bulan'] }}</span>
+                  </div>
+                @endforeach
+              @else
+                <div style="text-align: center; width: 100%; color: #64748b; padding: 30px 0;">Memuat grafik arus kas...</div>
+              @endif
             </div>
 
             <!-- 3 Highlights -->
             <div class="cashflow-metrics-row">
               <div class="metric-box">
                 <div class="metric-box-label">Kategori Terlaris</div>
-                <div class="metric-box-title" id="highlightKatTitle">Kostum Tari</div>
-                <div class="metric-box-desc" id="highlightKatDesc">Memuat data...</div>
+                <div class="metric-box-title" id="highlightKatTitle">{{ $dashHighlights['kategori_terlaris']['title'] ?? 'Memuat...' }}</div>
+                <div class="metric-box-desc" id="highlightKatDesc">{{ $dashHighlights['kategori_terlaris']['desc'] ?? 'Memuat data...' }}</div>
               </div>
               <div class="metric-box">
                 <div class="metric-box-label">Pos Biaya Terbesar</div>
-                <div class="metric-box-title" id="highlightBebanTitle">Operasional</div>
-                <div class="metric-box-desc" id="highlightBebanDesc">Memuat data...</div>
+                <div class="metric-box-title" id="highlightBebanTitle">{{ $dashHighlights['pos_biaya_terbesar']['title'] ?? 'Memuat...' }}</div>
+                <div class="metric-box-desc" id="highlightBebanDesc">{{ $dashHighlights['pos_biaya_terbesar']['desc'] ?? 'Memuat data...' }}</div>
               </div>
               <div class="metric-box">
                 <div class="metric-box-label">Puncak Musim Sewa</div>
-                <div class="metric-box-title" id="highlightPuncakTitle">Bulan Berjalan</div>
-                <div class="metric-box-desc" id="highlightPuncakDesc">Memuat data...</div>
+                <div class="metric-box-title" id="highlightPuncakTitle">{{ $dashHighlights['puncak_musim']['title'] ?? 'Memuat...' }}</div>
+                <div class="metric-box-desc" id="highlightPuncakDesc">{{ $dashHighlights['puncak_musim']['desc'] ?? 'Memuat data...' }}</div>
               </div>
             </div>
           </div>
@@ -327,55 +267,29 @@
             </div>
 
             <div class="rank-list" id="topKecamatanList">
-              <div class="rank-item">
-                <div class="rank-item-header">
-                  <span class="rank-name">#1 Kec. Purwakarta</span>
-                  <span class="rank-stat">148 booking (24,6%)</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-teal" style="width: 100%;"></div>
-                </div>
-              </div>
-
-              <div class="rank-item">
-                <div class="rank-item-header">
-                  <span class="rank-name">#2 Kec. Babakancikao</span>
-                  <span class="rank-stat">86 booking (14,3%)</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-teal" style="width: 58%;"></div>
-                </div>
-              </div>
-
-              <div class="rank-item">
-                <div class="rank-item-header">
-                  <span class="rank-name">#3 Kec. Jatiluhur</span>
-                  <span class="rank-stat">64 booking (10,6%)</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-teal" style="width: 43%;"></div>
-                </div>
-              </div>
-
-              <div class="rank-item">
-                <div class="rank-item-header">
-                  <span class="rank-name">#4 Kec. Campaka</span>
-                  <span class="rank-stat">56 booking (9,3%)</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-blue" style="width: 38%;"></div>
-                </div>
-              </div>
-
-              <div class="rank-item">
-                <div class="rank-item-header">
-                  <span class="rank-name">#5 Kec. Bungursari</span>
-                  <span class="rank-stat">49 booking (8,1%)</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-blue" style="width: 33%;"></div>
-                </div>
-              </div>
+              @if(count($dashTopKec) > 0)
+                @php
+                  $maxTopKec = max(collect($dashTopKec)->max('total_booking'), 1);
+                @endphp
+                @foreach($dashTopKec as $idx => $k)
+                  @php
+                    $cnt = (int)($k->total_booking ?? 0);
+                    $pct = max(round(($cnt / $maxTopKec) * 100), 12);
+                    $fillCls = $idx < 3 ? 'fill-teal' : 'fill-blue';
+                  @endphp
+                  <div class="rank-item">
+                    <div class="rank-item-header">
+                      <span class="rank-name">#{{ $idx + 1 }} {{ $k->nama_kecamatan }}</span>
+                      <span class="rank-stat">{{ $cnt }} booking ({{ $k->persentase_pasar ?? 0 }}%)</span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill {{ $fillCls }}" style="width: {{ $pct }}%;"></div>
+                    </div>
+                  </div>
+                @endforeach
+              @else
+                <div style="text-align: center; padding: 24px; color: #64748b;">Belum ada data transaksi per kecamatan.</div>
+              @endif
             </div>
           </div>
         </div>
@@ -384,13 +298,13 @@
         <div class="card">
           <div class="card-header-flex" style="margin-bottom: 0;">
             <h3 class="card-title">Status Kondisi Inventaris</h3>
-            <span class="badge badge-info" id="inventoryTotalBadge" style="font-size: 13px; font-weight: 700;">245 Unit</span>
+            <span class="badge badge-info" id="inventoryTotalBadge" style="font-size: 13px; font-weight: 700;">{{ $dashKs ? "{$dashKs['total_unit']} Unit ({$dashKs['total_produk']} Produk)" : '0 Unit' }}</span>
           </div>
           <div class="inventory-status-bar">
-            <div class="segment-siap" id="segmentSiap" title="Siap Sewa: 79.2%"></div>
-            <div class="segment-sewa" id="segmentSewa" title="Sedang Disewa: 15.5%"></div>
-            <div class="segment-cuci" id="segmentCuci" title="Sedang Dicuci: 4.1%"></div>
-            <div class="segment-rusak" id="segmentRusak" title="Perbaikan: 1.2%"></div>
+            <div class="segment-siap" id="segmentSiap" style="width: {{ $dashKs['persen_siap'] ?? '0%' }};" title="Siap Sewa: {{ $dashKs['siap_sewa'] ?? 0 }} Unit ({{ $dashKs['persen_siap'] ?? '0%' }})"></div>
+            <div class="segment-sewa" id="segmentSewa" style="width: {{ $dashKs['persen_sewa'] ?? '0%' }};" title="Sedang Disewa: {{ $dashKs['disewa'] ?? 0 }} Unit ({{ $dashKs['persen_sewa'] ?? '0%' }})"></div>
+            <div class="segment-cuci" id="segmentCuci" style="width: {{ $dashKs['persen_cuci'] ?? '0%' }};" title="Sedang Dicuci: {{ $dashKs['cuci'] ?? 0 }} Unit ({{ $dashKs['persen_cuci'] ?? '0%' }})"></div>
+            <div class="segment-rusak" id="segmentRusak" style="width: {{ $dashKs['persen_rusak'] ?? '0%' }};" title="Perbaikan: {{ $dashKs['rusak'] ?? 0 }} Unit ({{ $dashKs['persen_rusak'] ?? '0%' }})"></div>
           </div>
         </div>
       </main>
@@ -410,12 +324,6 @@
   <script>
     async function loadDashboardRealData() {
       try {
-        const isOnline = await SanggaraAPI.isOnline();
-        if (!isOnline) {
-          console.info('Backend Laravel belum aktif di http://127.0.0.1:8000. Menampilkan data fallback.');
-          return;
-        }
-
         const res = await SanggaraAPI.getDashboard();
         if (res.status === 'success' && res.data && res.data.cards) {
           const cards = res.data.cards;

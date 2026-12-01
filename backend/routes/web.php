@@ -19,7 +19,15 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Rute Halaman Aplikasi SANGGARA (Blade Template Views)
-Route::get('/dashboard', function () { return view('pages.dashboard'); })->name('dashboard');
+Route::get('/dashboard', function () {
+    $dashboard = null;
+    try {
+        $dashboard = \App\Http\Controllers\Api\DashboardController::buildDashboardData();
+    } catch (\Throwable $e) {
+        $dashboard = null;
+    }
+    return view('pages.dashboard', compact('dashboard'));
+})->name('dashboard');
 Route::get('/kasir', function () { return view('pages.kasir'); })->name('kasir');
 Route::get('/booking-kalender', function () { return view('pages.booking-kalender'); })->name('booking-kalender');
 Route::get('/booking-tabel', function () { return view('pages.booking-tabel'); })->name('booking-tabel');
@@ -40,22 +48,13 @@ Route::get('/analisa-pelanggan', function () { return view('pages.analisa-pelang
 
 // Kompatibilitas Tautan Lama (/pages/{page}.html, /pages/{page}, /{page}.html)
 Route::get('/pages/{page}.html', function ($page) {
-    if (view()->exists("pages.{$page}")) {
-        return view("pages.{$page}");
-    }
     return redirect("/{$page}");
 });
 
 Route::get('/pages/{page}', function ($page) {
-    if (view()->exists("pages.{$page}")) {
-        return view("pages.{$page}");
-    }
     return redirect("/{$page}");
 });
 
 Route::get('/{page}.html', function ($page) {
-    if (view()->exists("pages.{$page}")) {
-        return view("pages.{$page}");
-    }
     return redirect("/{$page}");
 });

@@ -5,7 +5,9 @@
  * Terhubung ke database: MySQL (db_sanggara)
  */
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+const API_BASE_URL = (typeof window !== 'undefined' && window.location && window.location.protocol.startsWith('http') && !['5500', '5501', '3000', '5173'].includes(window.location.port))
+  ? `${window.location.origin}/api`
+  : 'http://127.0.0.1:8000/api';
 
 const SanggaraAPI = {
   baseUrl: API_BASE_URL,
@@ -15,7 +17,7 @@ const SanggaraAPI = {
       const res = await fetch(`${this.baseUrl}/ping`, { 
         method: 'GET', 
         headers: { 'Accept': 'application/json' },
-        signal: AbortSignal.timeout(1500) 
+        signal: AbortSignal.timeout(5000) 
       });
       return res.ok;
     } catch (e) {
