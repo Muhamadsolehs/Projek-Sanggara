@@ -138,6 +138,7 @@ class PublicBookingController extends Controller
             'no_wa' => 'required|string|min:9|max:25',
             'otp' => 'required|string|digits:6',
             'wa_notif_enabled' => 'nullable|boolean',
+            'verify_only' => 'nullable|boolean',
         ]);
 
         $noWa = Pelanggan::normalizeWaNumber($validated['no_wa']);
@@ -180,6 +181,20 @@ class PublicBookingController extends Controller
         $verif->save();
 
         $notifEnabled = $request->has('wa_notif_enabled') ? $request->boolean('wa_notif_enabled') : true;
+
+        if ($request->boolean('verify_only')) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Nomor WhatsApp terverifikasi! Notifikasi WhatsApp siap diaktifkan.',
+                'data' => [
+                    'no_wa' => $noWa,
+                    'masked_wa' => $this->maskWa($noWa),
+                    'wa_verified' => true,
+                    'wa_notif_enabled' => $notifEnabled,
+                ],
+            ]);
+        }
+
         $pelanggan = $this->findCustomerByWa($noWa);
 
         if ($pelanggan) {
@@ -512,11 +527,17 @@ class PublicBookingController extends Controller
             $booking->id_booking
         );
 
+        $msg = $res['sent']
+            ? 'Notifikasi WhatsApp berhasil dikirim ke ' . $pelanggan->nama_pelanggan
+            : (!empty($res['needs_customer_chat_first'])
+                ? 'Customer belum mengirim chat ke WhatsApp bisnis ' . ($res['wa_business_phone'] ?? '+62 877-8213-0481') . ' dalam 24 jam terakhir. Gunakan tombol WA manual atau minta customer chat pembuka lebih dulu.'
+                : (!empty($res['sandbox'])
+                    ? 'Notifikasi WhatsApp dicatat di log (mode sandbox lokal).'
+                    : 'Notifikasi WA dicatat di log, namun gagal terkirim via gateway (' . ($res['meta_error_message'] ?? 'periksa log') . ').'));
+
         return response()->json([
             'status' => 'success',
-            'message' => $res['sent']
-                ? 'Notifikasi WhatsApp berhasil dikirim ke ' . $pelanggan->nama_pelanggan
-                : 'Notifikasi WhatsApp dicatat dalam log (mode sandbox lokal — tambahkan FONNTE_TOKEN di .env untuk pengiriman otomatis).',
+            'message' => $msg,
             'data' => $res,
         ]);
     }

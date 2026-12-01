@@ -536,6 +536,24 @@ const SanggaraAPI = {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Gagal menghapus pengeluaran');
     return data;
+  },
+
+  async kirimWaBooking(idBooking, pesan = '', tipe = 'pengingat_jadwal') {
+    const res = await fetch(`${this.baseUrl}/notifikasi/kirim-wa`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        id_booking: idBooking,
+        pesan: pesan || undefined,
+        tipe
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Gagal mengirim notifikasi WhatsApp');
+    return data;
   }
 };
 

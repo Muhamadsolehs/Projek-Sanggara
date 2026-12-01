@@ -12,6 +12,7 @@
   <script src="{{ asset('js/api.js') }}"></script>
   <script src="{{ asset('js/firebase-config.js') }}"></script>
   <script src="{{ asset('js/notifikasi.js') }}"></script>
+  <script src="{{ asset('js/wa-verif.js') }}"></script>
 </head>
 <body class="kasir-pos-page">
   <div class="app-container">
@@ -404,6 +405,11 @@
         <div class="modal-form-group">
           <label class="modal-form-label" for="newCustomerPhone">Nomor Telepon <span style="color: var(--color-red);">*</span></label>
           <input type="tel" id="newCustomerPhone" class="modal-form-input" placeholder="08xxxxxxxxxx" required>
+        </div>
+
+        <div class="modal-form-group" style="align-items: flex-start;">
+          <span class="modal-form-label" style="padding-top: 8px;">Verifikasi WA</span>
+          <div id="kasirWaVerifBox" style="flex: 1; min-width: 0;"></div>
         </div>
 
         <div class="modal-form-group">
@@ -1037,10 +1043,24 @@
     }
 
     // Customer Modal Controls
+    let kasirWaVerif = null;
+    function ensureKasirWaVerif() {
+      if (!kasirWaVerif && window.SanggaraWaVerif) {
+        kasirWaVerif = SanggaraWaVerif.create({
+          containerId: 'kasirWaVerifBox',
+          phoneInputId: 'newCustomerPhone',
+          nameInputId: 'newCustomerName'
+        });
+      }
+      return kasirWaVerif;
+    }
+
     function openCustomerModal() {
       const modal = document.getElementById('customerModalBackdrop');
       if (modal) {
         modal.classList.add('active');
+        const wv = ensureKasirWaVerif();
+        if (wv) wv.reset({ wa_verified: false, wa_notif_enabled: false });
         if (!oganDistrictsList || oganDistrictsList.length === 0) {
           loadOganDistricts();
         }
@@ -1086,12 +1106,14 @@
         ? `${addressDetail}, ${kelName ? kelName + ', ' : ''}Kec. ${kecName}` 
         : (kelName ? `${kelName}, Kec. ${kecName}` : `Kec. ${kecName}, Purwakarta`);
 
+      const wv = ensureKasirWaVerif();
       const payload = {
         nama_pelanggan: name,
         no_telepon: phone,
         nama_kecamatan: 'Kec. ' + kecName,
         kelurahan_desa: kelName || null,
-        alamat_lengkap: fullAddress
+        alamat_lengkap: fullAddress,
+        wa_notif_enabled: wv ? wv.isNotifEnabled() : false
       };
 
       const originalBtnText = btnSubmit ? btnSubmit.textContent : 'Simpan';
@@ -1119,6 +1141,7 @@
         if (nameInput) nameInput.value = '';
         if (phoneInput) phoneInput.value = '';
         if (addressInput) addressInput.value = '';
+        if (wv) wv.reset({ wa_verified: false, wa_notif_enabled: false });
 
         closeCustomerModal();
         SanggaraModal.toast(`Pelanggan "${newCustomer.nama_pelanggan}" berhasil disimpan ke database!`, 'success');
@@ -1254,8 +1277,10 @@
         };
         const res = await SanggaraAPI.checkoutKasir(payload);
         if (res && res.status === 'success' && res.data && res.data.id_booking) {
+          orderData.idBooking = res.data.id_booking;
           orderData.noNota = res.data.no_nota;
           orderData.noBooking = res.data.no_booking;
+          orderData.waNotification = res.data.wa_notification || null;
           if (res.data.kasir) orderData.kasir = res.data.kasir;
           localStorage.setItem('sanggara_current_order', JSON.stringify(orderData));
           window.location.href = `{{ url('/nota') }}?id=${res.data.id_booking}`;

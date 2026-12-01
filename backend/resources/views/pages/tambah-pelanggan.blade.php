@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="{{ asset('css/tambah-pelanggan.css') }}">
   <script src="{{ asset('js/global.js') }}"></script>
   <script src="{{ asset('js/api.js') }}"></script>
+  <script src="{{ asset('js/wa-verif.js') }}"></script>
 </head>
 <body>
   <div class="modal-page-layout">
@@ -45,6 +46,7 @@
               <span class="field-counter" id="telpPelangganCounter">0/30</span>
             </div>
             <input type="tel" id="inputNoTelepon" class="form-control-input" placeholder="08xxxxxxxxxx" required oninput="updateCounter(this, 'telpPelangganCounter', 30)">
+            <div id="tambahWaVerifBox" style="margin-top: 8px;"></div>
           </div>
 
           <!-- Alamat (Kecamatan & Kelurahan via API Ogan) -->
@@ -222,7 +224,8 @@
         no_telepon: telp,
         nama_kecamatan: 'Kec. ' + kecName,
         kelurahan_desa: kelName || null,
-        alamat_lengkap: alamatLengkap || (kelName ? `${kelName}, Kec. ${kecName}` : `Kec. ${kecName}, Purwakarta`)
+        alamat_lengkap: alamatLengkap || (kelName ? `${kelName}, Kec. ${kecName}` : `Kec. ${kecName}, Purwakarta`),
+        wa_notif_enabled: tambahWaVerif ? tambahWaVerif.isNotifEnabled() : false
       };
 
       try {
@@ -252,8 +255,17 @@
       }
     }
 
+    let tambahWaVerif = null;
+
     document.addEventListener('DOMContentLoaded', () => {
       loadOganDistricts();
+      if (window.SanggaraWaVerif) {
+        tambahWaVerif = SanggaraWaVerif.create({
+          containerId: 'tambahWaVerifBox',
+          phoneInputId: 'inputNoTelepon',
+          nameInputId: 'inputNamaPelanggan'
+        });
+      }
     });
   </script>
 </body>

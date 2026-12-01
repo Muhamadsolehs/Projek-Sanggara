@@ -244,6 +244,36 @@
           text-decoration: underline;
           cursor: pointer;
         }
+        .notif-actions-row {
+          margin-top: 6px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .btn-notif-wa {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          border: 1px solid #86efac;
+          background: #f0fdf4;
+          color: #15803d;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .btn-notif-wa:hover:not(:disabled) {
+          background: #dcfce7;
+          border-color: #4ade80;
+        }
+        .btn-notif-wa:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
 
         /* Footer */
         .notif-footer {
@@ -498,8 +528,9 @@
                 <span>Nota: <strong>${notif.no_nota || '-'}</strong></span>
                 <span>Telp: <strong>${notif.no_telepon || '-'}</strong></span>
               </div>
-              <div style="margin-top: 6px;">
+              <div class="notif-actions-row">
                 <a href="${actionUrl}" class="notif-action-link">${actionText}</a>
+                ${notif.id_booking ? `<button type="button" class="btn-notif-wa" onclick="SanggaraNotifikasi.kirimWa(${notif.id_booking}, this, '${notif.kategori || 'pengingat_jadwal'}')">Kirim WA</button>` : ''}
               </div>
             </div>
           </div>
@@ -507,6 +538,50 @@
       });
 
       container.innerHTML = html;
+    },
+
+    async kirimWa(idBooking, btnEl, tipe = 'pengingat_jadwal') {
+      if (!idBooking) return;
+      const origText = btnEl ? btnEl.textContent : 'Kirim WA';
+      try {
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = 'Mengirim...';
+        }
+        const base = (typeof SanggaraAPI !== 'undefined' && SanggaraAPI.baseUrl)
+          ? SanggaraAPI.baseUrl
+          : (window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api' : `${window.location.origin}/api`);
+        const res = await fetch(`${base}/notifikasi/kirim-wa`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ id_booking: idBooking, tipe })
+        });
+        const json = await res.json();
+        const data = json.data || {};
+        if (res.ok && data.sent) {
+          if (btnEl) btnEl.textContent = 'WA Terkirim';
+          if (window.SanggaraModal && SanggaraModal.toast) {
+            SanggaraModal.toast(json.message || 'Notifikasi WhatsApp terkirim ke customer.', 'success');
+          } else {
+            alert(json.message || 'Notifikasi WhatsApp terkirim ke customer.');
+          }
+        } else {
+          if (btnEl) btnEl.textContent = origText;
+          const msg = json.message || 'Notifikasi dicatat di log.';
+          if (data.wa_link && confirm(`${msg}\n\nBuka WhatsApp Web/App untuk kirim manual ke customer?`)) {
+            window.open(data.wa_link, '_blank', 'noopener');
+          } else if (window.SanggaraModal && SanggaraModal.toast) {
+            SanggaraModal.toast(msg, 'warning');
+          } else {
+            alert(msg);
+          }
+        }
+      } catch (err) {
+        if (btnEl) btnEl.textContent = origText;
+        alert('Gagal mengirim WA: ' + (err.message || 'Kesalahan jaringan'));
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
     },
 
     async mintaIzinPushNotif() {

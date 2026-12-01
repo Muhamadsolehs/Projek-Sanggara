@@ -13,9 +13,14 @@ use App\Models\Booking;
 use App\Models\DetailBooking;
 use App\Models\PembayaranTransaksi;
 use App\Models\User;
+use App\Services\WhatsAppService;
+use Illuminate\Support\Facades\Log;
 
 class KasirController extends Controller
 {
+    public function __construct(private readonly WhatsAppService $waService)
+    {
+    }
     /**
      * Mengambil daftar produk katalog untuk menu kasir
      */
@@ -330,6 +335,36 @@ class KasirController extends Controller
 
             DB::commit();
 
+            $waNotification = [
+                'sent' => false,
+                'sandbox' => true,
+                'status_kirim' => 'skipped',
+            ];
+
+            $pelanggan = Pelanggan::find($idPelanggan);
+            if ($pelanggan && ($pelanggan->wa_notif_enabled ?? true)) {
+                $itemSummary = collect($itemsData)->map(function ($it) {
+                    return $it['produk']->nama_produk . ' (' . $it['unit']->nama_unit . ')';
+                })->implode(', ');
+                $opsiLabel = $opsi === 'lunas' ? 'Bayar Lunas (100%)' : 'Uang Muka (DP 25%)';
+                try {
+                    $waNotification = $this->waService->sendBookingConfirmation(
+                        $pelanggan,
+                        $booking,
+                        $itemSummary,
+                        '',
+                        $opsiLabel,
+                        (float)$jumlahBayarSekarang,
+                        false
+                    );
+                } catch (\Throwable $waErr) {
+                    Log::warning('Gagal mengirim notif WA checkout kasir: ' . $waErr->getMessage(), [
+                        'id_booking' => $booking->id_booking,
+                        'id_pelanggan' => $idPelanggan,
+                    ]);
+                }
+            }
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Transaksi kasir berhasil dicatat!',
@@ -342,6 +377,7 @@ class KasirController extends Controller
                     'total_tagihan' => $totalTagihan,
                     'total_bayar' => $jumlahBayarSekarang,
                     'kembalian' => $kembalian,
+                    'wa_notification' => $waNotification,
                 ],
             ]);
         } catch (\Exception $e) {

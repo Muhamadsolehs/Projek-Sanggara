@@ -166,7 +166,7 @@
                   <th>PICKIN</th>
                   <th>STATUS</th>
                   <th>DENDA</th>
-                  <th style="text-align: center; width: 175px;">AKSI</th>
+                  <th style="text-align: center; width: 210px;">AKSI</th>
                 </tr>
               </thead>
               <tbody id="bookingTableBody">
@@ -777,6 +777,10 @@
               </td>
               <td style="text-align: center;">
                 <div class="table-action-btns">
+                  <!-- Tombol Kirim Notifikasi WA Customer -->
+                  <button type="button" class="btn-action-icon btn-action-wa" onclick="kirimWaBookingRow(${b.id_booking}, this)" title="Kirim Notif & Pengingat WhatsApp ke ${b.telepon || 'Customer'}" aria-label="Kirim WhatsApp" style="color: #15803d; background: #f0fdf4;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                  </button>
                   <!-- Tombol Pengembalian Barang & Denda -->
                   <button type="button" class="btn-action-icon btn-action-return" onclick="openPengembalianModal(${b.id_booking})" title="Pengembalian Barang & Input Denda" aria-label="Kembalikan" style="color: #0d9488; background: #f0fdfa;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
@@ -810,6 +814,38 @@
       } catch (err) {
         console.error('Gagal memuat booking:', err);
         tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 24px; color: #ef4444;">Gagal memuat data dari database. Silakan pastikan server backend berjalan.</td></tr>`;
+      }
+    }
+
+    async function kirimWaBookingRow(idBooking, btnEl) {
+      if (!idBooking) return;
+      try {
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.style.opacity = '0.5';
+        }
+        const res = await SanggaraAPI.kirimWaBooking(idBooking, '', 'pengingat_jadwal');
+        const data = res.data || {};
+        if (data.sent) {
+          if (window.SanggaraModal && SanggaraModal.toast) {
+            SanggaraModal.toast(res.message || 'Notifikasi WhatsApp terkirim ke customer.', 'success');
+          } else {
+            alert(res.message || 'Notifikasi WhatsApp terkirim ke customer.');
+          }
+        } else if (data.wa_link && confirm(`${res.message || 'Notifikasi dicatat di log.'}\n\nBuka WhatsApp Web/App untuk kirim manual ke customer?`)) {
+          window.open(data.wa_link, '_blank', 'noopener');
+        } else if (window.SanggaraModal && SanggaraModal.toast) {
+          SanggaraModal.toast(res.message || 'Notifikasi dicatat di log.', 'warning');
+        } else {
+          alert(res.message || 'Notifikasi dicatat di log.');
+        }
+      } catch (err) {
+        alert('Gagal mengirim notifikasi WA: ' + (err.message || 'Kesalahan jaringan'));
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.style.opacity = '1';
+        }
       }
     }
 

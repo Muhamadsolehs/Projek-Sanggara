@@ -209,25 +209,31 @@ class WhatsAppService
         string $productName,
         string $unitName,
         string $opsiLabel,
-        float $estimasiBayar
+        float $estimasiBayar,
+        bool $isOnline = true
     ): array {
         $ambil = $booking->tgl_ambil ? $booking->tgl_ambil->format('d M Y') : '-';
         $pakai = $booking->tgl_pakai ? $booking->tgl_pakai->format('d M Y') : '-';
         $kembali = $booking->tgl_kembali_rencana ? $booking->tgl_kembali_rencana->format('d M Y') : '-';
         $estimasiFmt = 'Rp ' . number_format($estimasiBayar, 0, ',', '.');
         $totalFmt = 'Rp ' . number_format((float)$booking->total_tagihan, 0, ',', '.');
+        $judul = $isOnline
+            ? '*KONFIRMASI BOOKING ONLINE - SANGGARA (GALERI SBF)*'
+            : '*KONFIRMASI BOOKING & NOTA - SANGGARA (GALERI SBF)*';
+        $busanaLine = $unitName !== '' ? "*{$productName}* ({$unitName})" : "*{$productName}*";
+        $nominalLabel = $isOnline ? 'Estimasi Bayar Awal' : 'Pembayaran Dicatat';
 
-        $pesan = "*KONFIRMASI BOOKING ONLINE - SANGGARA (GALERI SBF)*\n"
+        $pesan = "{$judul}\n"
             . "----------------------------------------------\n"
             . "Halo *{$pelanggan->nama_pelanggan}*, reservasi Anda telah tercatat di sistem kami.\n\n"
             . "No. Booking: *#{$booking->no_booking}*\n"
             . "No. Nota: *{$booking->no_nota}*\n"
-            . "Busana: *{$productName}* ({$unitName})\n"
+            . "Busana: {$busanaLine}\n"
             . "Ambil (H-1): *{$ambil}* (mulai 10.00 WIB)\n"
             . "Pemakaian (Hari-H): *{$pakai}*\n"
             . "Kembali (H+1): *{$kembali}* (maks 18.00 WIB)\n"
             . "Opsi Bayar: *{$opsiLabel}*\n"
-            . "Total Tagihan: *{$totalFmt}* (Estimasi Bayar Awal: *{$estimasiFmt}*)\n"
+            . "Total Tagihan: *{$totalFmt}* ({$nominalLabel}: *{$estimasiFmt}*)\n"
             . "----------------------------------------------\n"
             . "Notifikasi pengingat H-1 pengambilan & pengembalian akan dikirim ke nomor WhatsApp ini.\n"
             . "Alamat Galeri SBF: Jln. Veteran gang keramik perum Cihideung Indah blok A1, Purwakarta.";

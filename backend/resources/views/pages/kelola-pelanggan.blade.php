@@ -12,6 +12,7 @@
   <script src="{{ asset('js/api.js') }}"></script>
   <script src="{{ asset('js/firebase-config.js') }}"></script>
   <script src="{{ asset('js/notifikasi.js') }}"></script>
+  <script src="{{ asset('js/wa-verif.js') }}"></script>
 </head>
 <body>
   <div class="app-container">
@@ -248,7 +249,17 @@
             <div style="font-weight: 600; color: #1e293b;">${p.nama_pelanggan}</div>
             <div style="font-size: 11.5px; color: #94a3b8;">${p.kode_pelanggan}</div>
           </td>
-          <td style="font-size: 13px; color: #334155;">${p.no_telepon}</td>
+          <td style="font-size: 13px; color: #334155;">
+            <div>${p.no_telepon}</div>
+            <div style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">
+              ${p.wa_verified
+                ? '<span style="font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #15803d;">✓ WA Terverifikasi</span>'
+                : '<span style="font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: #f4f4f5; color: #71717a;">Belum Verif WA</span>'}
+              <span style="font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; ${p.wa_notif_enabled ? 'background:#ecfdf5; color:#047857;' : 'background:#fef2f2; color:#b91c1c;'}">
+                ${p.wa_notif_enabled ? 'Notif WA Aktif' : 'Notif Nonaktif'}
+              </span>
+            </div>
+          </td>
           <td style="font-size: 12.5px; color: #475569; max-width: 280px;">
             ${p.alamat_lengkap} <span style="color:#00b87c; font-weight:600;">(${p.kecamatan || '-'})</span>
           </td>
@@ -293,6 +304,13 @@
         document.getElementById('detailKodePelanggan').textContent = `Kode: ${p.kode_pelanggan}`;
         document.getElementById('detailTotalBadge').textContent = `${p.total_transaksi} Transaksi`;
         document.getElementById('detailNoTelepon').textContent = p.no_telepon;
+        const statusWaEl = document.getElementById('detailStatusWa');
+        if (statusWaEl) {
+          const verifLabel = p.wa_verified ? '✓ Terverifikasi WA' : 'Belum Verifikasi OTP';
+          const notifLabel = p.wa_notif_enabled ? 'Notif Aktif' : 'Notif Nonaktif';
+          statusWaEl.textContent = `${verifLabel} • ${notifLabel}`;
+          statusWaEl.style.color = p.wa_verified ? '#15803d' : '#64748b';
+        }
         document.getElementById('detailKecamatan').textContent = p.kecamatan || '-';
         document.getElementById('detailKelurahan').textContent = p.kelurahan || '-';
         document.getElementById('detailAlamatLengkap').textContent = p.alamat_lengkap || '-';
@@ -311,6 +329,17 @@
 
     // 2. BUKA MODAL EDIT PELANGGAN
     let oganDistrictsList = [];
+    let editWaVerif = null;
+    function ensureEditWaVerif() {
+      if (!editWaVerif && window.SanggaraWaVerif) {
+        editWaVerif = SanggaraWaVerif.create({
+          containerId: 'editWaVerifBox',
+          phoneInputId: 'editNoTelepon',
+          nameInputId: 'editNamaPelanggan'
+        });
+      }
+      return editWaVerif;
+    }
 
     async function loadOganDistrictsForEdit() {
       const editKecSelect = document.getElementById('editKecamatan');
@@ -411,6 +440,9 @@
         await loadOganVillagesForEdit(districtId, p.kelurahan);
         document.getElementById('editAlamatLengkap').value = p.alamat_lengkap || '';
 
+        const ew = ensureEditWaVerif();
+        if (ew) ew.reset(p);
+
         document.getElementById('editPelangganModal').classList.add('active');
       } catch (e) {
         alert('Gagal memuat formulir edit: ' + e.message);
@@ -430,12 +462,14 @@
       const kecName = kecOpt ? (kecOpt.dataset.name || kecOpt.text.replace(/^Kecamatan\s*/i, '').replace(/^Kec\.\s*/i, '')) : 'Purwakarta';
       const kelName = document.getElementById('editKelurahanDesa').value;
 
+      const ew = ensureEditWaVerif();
       const payload = {
         nama_pelanggan: document.getElementById('editNamaPelanggan').value,
         no_telepon: document.getElementById('editNoTelepon').value,
         nama_kecamatan: 'Kec. ' + kecName,
         kelurahan_desa: kelName,
-        alamat_lengkap: document.getElementById('editAlamatLengkap').value
+        alamat_lengkap: document.getElementById('editAlamatLengkap').value,
+        wa_notif_enabled: ew ? ew.isNotifEnabled() : true
       };
 
       try {
@@ -535,6 +569,10 @@
           <span class="detail-value" id="detailNoTelepon" style="color: #00b87c;">-</span>
         </div>
         <div class="detail-row-item">
+          <span class="detail-label">Status WhatsApp &amp; Notif</span>
+          <span class="detail-value" id="detailStatusWa" style="font-weight: 600;">-</span>
+        </div>
+        <div class="detail-row-item">
           <span class="detail-label">Kecamatan</span>
           <span class="detail-value" id="detailKecamatan">-</span>
         </div>
@@ -582,6 +620,8 @@
               <input type="text" id="editNoTelepon" class="search-input" style="width: 100%;" required>
             </div>
           </div>
+
+          <div id="editWaVerifBox" style="margin-bottom: 14px;"></div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
             <div>

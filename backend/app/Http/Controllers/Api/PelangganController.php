@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Pelanggan;
+use App\Models\WaVerification;
 
 class PelangganController extends Controller
 {
@@ -36,6 +37,10 @@ class PelangganController extends Controller
                     'kode_pelanggan' => $p->kode_pelanggan,
                     'nama_pelanggan' => $p->nama_pelanggan,
                     'no_telepon' => $p->no_telepon,
+                    'no_wa_normalized' => $p->no_wa_normalized,
+                    'wa_verified_at' => $p->wa_verified_at ? $p->wa_verified_at->toIso8601String() : null,
+                    'wa_verified' => (bool)$p->wa_verified_at,
+                    'wa_notif_enabled' => $p->wa_notif_enabled !== null ? (bool)$p->wa_notif_enabled : true,
                     'id_kecamatan' => $p->id_kecamatan ?? null,
                     'kecamatan' => $p->nama_kecamatan ?? (($hasKecTable && $p->kecamatan) ? $p->kecamatan->nama_kecamatan : '-'),
                     'kelurahan' => $p->kelurahan_desa,
@@ -75,6 +80,10 @@ class PelangganController extends Controller
                     'kode_pelanggan' => $p->kode_pelanggan,
                     'nama_pelanggan' => $p->nama_pelanggan,
                     'no_telepon' => $p->no_telepon,
+                    'no_wa_normalized' => $p->no_wa_normalized,
+                    'wa_verified_at' => $p->wa_verified_at ? $p->wa_verified_at->toIso8601String() : null,
+                    'wa_verified' => (bool)$p->wa_verified_at,
+                    'wa_notif_enabled' => $p->wa_notif_enabled !== null ? (bool)$p->wa_notif_enabled : true,
                     'id_kecamatan' => $p->id_kecamatan ?? null,
                     'kecamatan' => $p->nama_kecamatan ?? (($hasKecTable && $p->kecamatan) ? $p->kecamatan->nama_kecamatan : '-'),
                     'kelurahan' => $p->kelurahan_desa,
@@ -101,7 +110,22 @@ class PelangganController extends Controller
                 'nama_kecamatan' => 'nullable|string|max:100',
                 'id_kecamatan' => 'nullable|integer',
                 'kelurahan_desa' => 'nullable|string|max:100',
+                'wa_notif_enabled' => 'nullable|boolean',
             ]);
+
+            $normalizedWa = Pelanggan::normalizeWaNumber($validated['no_telepon']);
+            $isRecentlyVerified = $normalizedWa !== '' && $this->hasRecentVerifiedWa($normalizedWa);
+            if ($normalizedWa !== '' && \Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'no_wa_normalized')) {
+                $validated['no_wa_normalized'] = $normalizedWa;
+            }
+            if ($isRecentlyVerified && \Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'wa_verified_at')) {
+                $validated['wa_verified_at'] = now();
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'wa_notif_enabled')) {
+                $validated['wa_notif_enabled'] = $request->has('wa_notif_enabled')
+                    ? $request->boolean('wa_notif_enabled')
+                    : $isRecentlyVerified;
+            }
 
             // Jika alamat_lengkap kosong, buatkan dari kelurahan & kecamatan
             if (empty($validated['alamat_lengkap'])) {
@@ -165,7 +189,25 @@ class PelangganController extends Controller
                 'nama_kecamatan' => 'nullable|string|max:100',
                 'id_kecamatan' => 'nullable|integer',
                 'kelurahan_desa' => 'nullable|string|max:100',
+                'wa_notif_enabled' => 'nullable|boolean',
             ]);
+
+            if (isset($validated['no_telepon'])) {
+                $normalizedWa = Pelanggan::normalizeWaNumber($validated['no_telepon']) ?: null;
+                $oldNorm = $p->no_wa_normalized ?: Pelanggan::normalizeWaNumber($p->no_telepon);
+                if (\Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'no_wa_normalized')) {
+                    $validated['no_wa_normalized'] = $normalizedWa;
+                }
+                if (\Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'wa_verified_at')) {
+                    if ($normalizedWa && $this->hasRecentVerifiedWa($normalizedWa)) {
+                        $validated['wa_verified_at'] = now();
+                    } elseif ($normalizedWa !== $oldNorm) {
+                        $validated['wa_verified_at'] = null;
+                    }
+                }
+            } elseif ($p->no_wa_normalized && \Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'wa_verified_at') && !$p->wa_verified_at && $this->hasRecentVerifiedWa($p->no_wa_normalized)) {
+                $validated['wa_verified_at'] = now();
+            }
 
             $hasIdKec = \Illuminate\Support\Facades\Schema::hasColumn('pelanggan', 'id_kecamatan');
             if (!$hasIdKec) {
@@ -212,5 +254,17 @@ class PelangganController extends Controller
                 'message' => 'Gagal menghapus pelanggan: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    private function hasRecentVerifiedWa(string $normalizedWa): bool
+    {
+        if ($normalizedWa === '' || !\Illuminate\Support\Facades\Schema::hasTable('wa_verifications')) {
+            return false;
+        }
+
+        return WaVerification::where('no_wa', $normalizedWa)
+            ->whereNotNull('verified_at')
+            ->where('verified_at', '>=', now()->subMinutes(30))
+            ->exists();
     }
 }

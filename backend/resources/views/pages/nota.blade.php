@@ -192,10 +192,14 @@
     </div>
 
     <!-- Action Buttons below paper -->
-    <div class="receipt-actions-container">
+    <div class="receipt-actions-container" style="flex-wrap: wrap;">
       <button type="button" class="btn-print-receipt" onclick="window.print()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
         <span>Cetak Struk SBF</span>
+      </button>
+
+      <button type="button" id="btnKirimWaNota" class="btn-back-kasir" style="display: none; background: #ecfdf5; color: #15803d; border-color: #86efac;" onclick="kirimWaDariNota()">
+        <span>Kirim Notif WA Customer</span>
       </button>
 
       <a href="#" id="btnSwitchReceiptType" class="btn-back-kasir" style="display: none; background: #ecfdf5; color: #065f46; border-color: #a7f3d0;">
@@ -205,12 +209,15 @@
       <a href="{{ url('/data-nota') }}" class="btn-back-kasir">
         <span>Kembali</span>
       </a>
+
+      <div id="notaWaStatusBox" style="display: none; flex-basis: 100%; max-width: 380px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; border: 1px solid #d1fae5; background: #ecfdf5; color: #065f46;"></div>
     </div>
   </div>
 
   <!-- Dynamic Receipt Hydration Script -->
   <script>
     let activeViewType = null;
+    let activeNotaBookingId = null;
 
     window.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
@@ -219,6 +226,13 @@
 
       // 1. Jika ada parameter ?id=... muat langsung data real dari Laravel API
       if (bookingId) {
+        activeNotaBookingId = Number(bookingId) || bookingId;
+        try {
+          const stored = JSON.parse(localStorage.getItem('sanggara_current_order') || 'null');
+          if (stored && String(stored.idBooking) === String(bookingId) && stored.waNotification) {
+            renderWaStatusNota(stored.waNotification);
+          }
+        } catch (e) {}
         loadNotaFromApi(bookingId);
         return;
       }
@@ -415,6 +429,60 @@
       const footerPrinter = document.getElementById('footerPrinter');
       if (footerPrinter) {
         footerPrinter.textContent = `dicetak: ${data.kasir || @json(auth()->user()?->nama_lengkap ?? 'Kasir SBF')}`;
+      }
+
+      if (data.id_booking) {
+        activeNotaBookingId = data.id_booking;
+        const btnWa = document.getElementById('btnKirimWaNota');
+        if (btnWa) btnWa.style.display = 'inline-flex';
+      }
+    }
+
+    function renderWaStatusNota(waInfo) {
+      const box = document.getElementById('notaWaStatusBox');
+      if (!box || !waInfo || waInfo.status_kirim === 'skipped') return;
+      box.style.display = 'block';
+
+      if (waInfo.sent) {
+        box.style.background = '#ecfdf5';
+        box.style.borderColor = '#a7f3d0';
+        box.style.color = '#065f46';
+        box.innerHTML = `Notifikasi WhatsApp otomatis berhasil dikirim ke nomor customer (<strong>+${waInfo.target || ''}</strong>).`;
+      } else if (waInfo.needs_customer_chat_first) {
+        box.style.background = '#fffbeb';
+        box.style.borderColor = '#fde68a';
+        box.style.color = '#92400e';
+        const manualLink = waInfo.wa_link ? `<a href="${waInfo.wa_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Manual</a>` : '';
+        box.innerHTML = `Nomor customer (<strong>+${waInfo.target || ''}</strong>) belum mengirim chat pembuka ke <strong>${waInfo.wa_business_phone || '+62 877-8213-0481'}</strong> dalam 24 jam terakhir. ${manualLink}`;
+      } else {
+        box.style.background = '#f8fafc';
+        box.style.borderColor = '#e2e8f0';
+        box.style.color = '#475569';
+        const manualLink = waInfo.wa_link ? `<a href="${waInfo.wa_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Web/App</a>` : '';
+        box.innerHTML = `Status notif WA otomatis: <strong>${waInfo.status_kirim || 'pending'}</strong>. ${manualLink}`;
+      }
+    }
+
+    async function kirimWaDariNota() {
+      if (!activeNotaBookingId) return;
+      const btn = document.getElementById('btnKirimWaNota');
+      const lbl = btn ? btn.querySelector('span') : null;
+      try {
+        if (btn) btn.disabled = true;
+        if (lbl) lbl.textContent = 'Mengirim WA...';
+        const res = await SanggaraAPI.kirimWaBooking(activeNotaBookingId, '', 'konfirmasi_booking');
+        if (res && res.data) {
+          renderWaStatusNota(res.data);
+          if (res.data.sent && lbl) {
+            lbl.textContent = 'WA Terkirim';
+            return;
+          }
+        }
+      } catch (err) {
+        alert('Gagal mengirim notifikasi WA: ' + (err.message || 'Kesalahan jaringan'));
+      } finally {
+        if (btn) btn.disabled = false;
+        if (lbl && lbl.textContent === 'Mengirim WA...') lbl.textContent = 'Kirim Notif WA Customer';
       }
     }
 
