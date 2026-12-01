@@ -122,12 +122,9 @@
               </a>
             </div>
 
-            <!-- Category Pills -->
-            <div class="category-filter-pills">
-              <button class="cat-pill active" data-category="all">Semua Koleksi (10)</button>
-              <button class="cat-pill" data-category="tari">Kostum Tari (4)</button>
-              <button class="cat-pill" data-category="pengantin">Baju Pengantin Adat (3)</button>
-              <button class="cat-pill" data-category="kebaya">Kebaya & Wisuda (2)</button>
+            <!-- Category Pills (Rendered Dynamically from Database Categories) -->
+            <div class="category-filter-pills" id="categoryFilterPills">
+              <button type="button" class="cat-pill active" data-category="all">Semua Koleksi</button>
             </div>
 
             <!-- Products Catalog Grid -->
@@ -320,16 +317,18 @@
               </div>
 
               <!-- Payment Options (Bayar Lunas / DP) -->
-              <div class="payment-options-row">
+              <div class="payment-options-block">
                 <span class="payment-options-label">Opsi Pembayaran:</span>
-                <label class="radio-pill-item">
-                  <input type="radio" name="paymentType" value="lunas" checked onchange="togglePaymentOption()">
-                  <span>Bayar Lunas</span>
-                </label>
-                <label class="radio-pill-item">
-                  <input type="radio" name="paymentType" value="dp" onchange="togglePaymentOption()">
-                  <span>Bayar DP (Min 25%)</span>
-                </label>
+                <div class="payment-options-row">
+                  <label class="radio-pill-item">
+                    <input type="radio" name="paymentType" value="lunas" checked onchange="togglePaymentOption()">
+                    <span>Bayar Lunas</span>
+                  </label>
+                  <label class="radio-pill-item">
+                    <input type="radio" name="paymentType" value="dp" onchange="togglePaymentOption()">
+                    <span>Bayar DP (25%)</span>
+                  </label>
+                </div>
               </div>
 
               <!-- Cash Input Box (Visible when items > 0) -->
@@ -541,65 +540,172 @@
       { id: 6, name: "Beskap Jawa Solo Pria", category: "Baju Pengantin Adat", catKey: "pengantin", price: 250000, grade: "Grade A (Jarik & Keris)", stock: 4 }
     ];
 
-    // Cart state
+    // Cart & Filter state
     let cart = [];
+    let rawApiCategories = [];
+    let categoriesData = [];
+    let activeCategoryFilter = 'all';
     let paymentOption = 'lunas'; // 'lunas' or 'dp'
+
+    function mapApiProducts(apiRows) {
+      return (apiRows || []).map(p => ({
+        id: p.id_produk,
+        name: p.nama_produk,
+        category: p.kategori || 'Lainnya',
+        catKey: normalizeCategoryKey(p.kategori || 'Lainnya'),
+        price: p.harga_sewa,
+        grade: p.kualitas,
+        stock: p.stok_siap,
+        stok_total: p.stok_total,
+        units: p.units || [],
+        available_units: p.available_units || (p.units ? p.units.filter(u => u.status === 'tersedia') : []),
+        foto_url: p.foto_url || null,
+        status: p.status
+      }));
+    }
 
     function formatRupiah(num) {
       return 'Rp ' + Number(num).toLocaleString('id-ID');
     }
 
+    function normalizeCategoryKey(name) {
+      return String(name || 'Lainnya').trim().toLowerCase();
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function buildDynamicCategories(apiCategories, products) {
+      const counts = {};
+      products.forEach(p => {
+        const key = normalizeCategoryKey(p.category);
+        counts[key] = (counts[key] || 0) + 1;
+      });
+
+      const merged = [];
+      const seenKeys = new Set();
+
+      (apiCategories || []).forEach(c => {
+        const label = (c.nama_kategori || '').trim();
+        if (!label) return;
+        const key = normalizeCategoryKey(label);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          merged.push({ key, label, count: counts[key] || 0 });
+        }
+      });
+
+      products.forEach(p => {
+        const label = (p.category || 'Lainnya').trim();
+        const key = normalizeCategoryKey(label);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          merged.push({ key, label, count: counts[key] || 0 });
+        }
+      });
+
+      return merged;
+    }
+
+    function renderCategoryPills(categories, totalProducts) {
+      const container = document.getElementById('categoryFilterPills');
+      if (!container) return;
+
+      const pillsHtml = [
+        `<button type="button" class="cat-pill ${activeCategoryFilter === 'all' ? 'active' : ''}" data-category="all">Semua Koleksi (${totalProducts})</button>`,
+        ...categories.map(cat => `
+          <button type="button" class="cat-pill ${activeCategoryFilter === cat.key ? 'active' : ''}" data-category="${escapeHtmlAttr(cat.key)}">
+            ${escapeHtmlAttr(cat.label)} (${cat.count})
+          </button>
+        `)
+      ].join('');
+
+      container.innerHTML = pillsHtml;
+    }
+
+    function applyCatalogFilter() {
+      const searchEl = document.getElementById('catalogSearchInput');
+      const query = (searchEl ? searchEl.value : '').toLowerCase().trim();
+      const cards = document.querySelectorAll('.product-card');
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const cardCat = (card.getAttribute('data-category') || '').toLowerCase();
+        const title = (card.getAttribute('data-name') || '').toLowerCase();
+        const catName = (card.getAttribute('data-cat-name') || '').toLowerCase();
+
+        const matchCategory = activeCategoryFilter === 'all' || cardCat === activeCategoryFilter;
+        const matchSearch = !query || title.includes(query) || catName.includes(query);
+
+        if (matchCategory && matchSearch) {
+          card.style.display = 'flex';
+          visibleCount++;
+        } else {
+          card.style.display = 'none';
+        }
+      });
+
+      const emptyCard = document.getElementById('catalogEmptyFilterState');
+      if (emptyCard) {
+        emptyCard.style.display = visibleCount === 0 ? 'flex' : 'none';
+      }
+    }
+
     async function loadKasirRealCatalog() {
       try {
         const isOnline = await SanggaraAPI.isOnline();
-        if (!isOnline) return;
+        if (!isOnline) {
+          categoriesData = buildDynamicCategories([], productsData);
+          renderCategoryPills(categoriesData, productsData.length);
+          return;
+        }
+
+        const [resCustResult, resProdResult, resKatResult] = await Promise.allSettled([
+          SanggaraAPI.getPelanggan(),
+          SanggaraAPI.getKasirProduk(),
+          SanggaraAPI.getKategori()
+        ]);
 
         // Load Customers from API
-        const resCust = await SanggaraAPI.getPelanggan();
-        if (resCust.status === 'success' && resCust.data && resCust.data.length > 0) {
-          const select = document.getElementById('customerSelect');
-          if (select) {
-            select.innerHTML = `
-              <option value="" disabled selected>-- Pilih Penyewa / Pelanggan --</option>
-              ${resCust.data.map(c => `
-                <option value="${c.id_pelanggan}">
-                  ${c.nama_pelanggan} — ${c.kecamatan || 'Purwakarta'} (${c.no_telepon})
-                </option>
-              `).join('')}
-            `;
+        if (resCustResult.status === 'fulfilled') {
+          const resCust = resCustResult.value;
+          if (resCust.status === 'success' && resCust.data && resCust.data.length > 0) {
+            const select = document.getElementById('customerSelect');
+            if (select) {
+              select.innerHTML = `
+                <option value="" disabled selected>-- Pilih Penyewa / Pelanggan --</option>
+                ${resCust.data.map(c => `
+                  <option value="${c.id_pelanggan}">
+                    ${c.nama_pelanggan} — ${c.kecamatan || 'Purwakarta'} (${c.no_telepon})
+                  </option>
+                `).join('')}
+              `;
+            }
           }
         }
 
         // Load Products from API
-        const resProd = await SanggaraAPI.getKasirProduk();
-        if (resProd.status === 'success' && resProd.data && resProd.data.length > 0) {
-          productsData = resProd.data.map(p => {
-            let catKey = 'tari';
-            const katLower = (p.kategori || '').toLowerCase();
-            if (katLower.includes('pengantin')) catKey = 'pengantin';
-            else if (katLower.includes('kebaya') || katLower.includes('wisuda')) catKey = 'kebaya';
-            else if (katLower.includes('aksesoris')) catKey = 'pengantin';
-
-            return {
-              id: p.id_produk,
-              name: p.nama_produk,
-              category: p.kategori,
-              catKey: catKey,
-              price: p.harga_sewa,
-              grade: p.kualitas,
-              stock: p.stok_siap,
-              stok_total: p.stok_total,
-              units: p.units || [],
-              available_units: p.available_units || (p.units ? p.units.filter(u => u.status === 'tersedia') : []),
-              foto_url: p.foto_url || null,
-              status: p.status
-            };
-          });
-
-          renderCatalogGrid(productsData);
+        if (resProdResult.status === 'fulfilled') {
+          const resProd = resProdResult.value;
+          if (resProd.status === 'success' && Array.isArray(resProd.data)) {
+            productsData = mapApiProducts(resProd.data);
+          }
         }
+
+        const apiCategories = (resKatResult.status === 'fulfilled' && resKatResult.value && resKatResult.value.status === 'success')
+          ? (resKatResult.value.data || [])
+          : [];
+        rawApiCategories = apiCategories;
+
+        categoriesData = buildDynamicCategories(apiCategories, productsData);
+        renderCategoryPills(categoriesData, productsData.length);
+        renderCatalogGrid(productsData);
+        applyCatalogFilter();
       } catch (e) {
         console.warn('API Kasir fallback to default:', e);
+        categoriesData = buildDynamicCategories([], productsData);
+        renderCategoryPills(categoriesData, productsData.length);
       }
     }
 
@@ -608,7 +714,7 @@
       if (!grid) return;
       const tintClasses = ['tint-green', 'tint-blue', 'tint-yellow', 'tint-orange', 'tint-purple'];
 
-      grid.innerHTML = items.map((p, idx) => {
+      const cardsHtml = items.map((p, idx) => {
         const tint = tintClasses[idx % tintClasses.length];
         const availUnits = p.available_units || [];
         const totalUnits = (p.units || []).length || p.stok_total || 1;
@@ -616,14 +722,14 @@
         const badgeLabel = p.status === 'maintenance' ? 'Maintenance' : 'Habis Disewa';
 
         return `
-          <div class="product-card" data-category="${p.catKey}" data-id="${p.id}" data-name="${p.name}" data-cat-name="${p.category}" data-price="${p.price}">
+          <div class="product-card" data-category="${escapeHtmlAttr(p.catKey)}" data-id="${p.id}" data-name="${escapeHtmlAttr(p.name)}" data-cat-name="${escapeHtmlAttr(p.category)}" data-price="${p.price}">
             <div class="product-visual-box ${tint}" style="position: relative; overflow: hidden;">
-              ${p.foto_url ? `<img src="${p.foto_url}" alt="${p.name}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
+              ${p.foto_url ? `<img src="${p.foto_url}" alt="${escapeHtmlAttr(p.name)}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
               ${isRentedOrMaintenance ? `<span class="product-stock-badge" style="z-index: 2; background: ${p.status === 'maintenance' ? '#f59e0b' : '#ef4444'}; color: #fff;">${badgeLabel}</span>` : ''}
             </div>
             <div class="product-info-block">
               <span class="product-cat-tag">${p.category}</span>
-              <h4 class="product-name-txt" title="${p.name}">${p.name}</h4>
+              <h4 class="product-name-txt" title="${escapeHtmlAttr(p.name)}">${p.name}</h4>
               <span class="product-grade-txt">${p.grade}</span>
               <!-- Indikator Unit Tersedia -->
               <div style="margin-top: 5px; font-size: 11px; font-weight: 600; color: ${availUnits.length > 0 ? '#059669' : '#dc2626'}; display: flex; align-items: center; gap: 4px;">
@@ -643,40 +749,28 @@
           </div>
         `;
       }).join('');
+
+      grid.innerHTML = cardsHtml + `
+        <div id="catalogEmptyFilterState" style="display: none; grid-column: 1 / -1; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 48px 20px; background: #ffffff; border: 1px dashed #e4e4e7; border-radius: 12px; color: #71717a;">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="1.8" style="margin-bottom: 10px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <div style="font-size: 14px; font-weight: 600; color: #09090b; margin-bottom: 4px;">Tidak ada produk pada filter ini</div>
+          <div style="font-size: 12.5px;">Pilih kategori lain atau ubah kata kunci pencarian.</div>
+        </div>
+      `;
     }
 
-    // Category Pill Filtering
-    document.querySelectorAll('.cat-pill').forEach(pill => {
-      pill.addEventListener('click', function() {
-        document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
-        this.classList.add('active');
-
-        const cat = this.getAttribute('data-category');
-        const cards = document.querySelectorAll('.product-card');
-
-        cards.forEach(card => {
-          if (cat === 'all' || card.getAttribute('data-category') === cat) {
-            card.style.display = 'flex';
-          } else {
-            card.style.display = 'none';
-          }
-        });
-      });
+    // Delegated Category Pill Filtering (supports dynamic categories)
+    document.getElementById('categoryFilterPills').addEventListener('click', function(e) {
+      const pill = e.target.closest('.cat-pill');
+      if (!pill) return;
+      this.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      activeCategoryFilter = (pill.getAttribute('data-category') || 'all').toLowerCase();
+      applyCatalogFilter();
     });
 
-    // Search filter
-    document.getElementById('catalogSearchInput').addEventListener('input', function(e) {
-      const query = e.target.value.toLowerCase();
-      document.querySelectorAll('.product-card').forEach(card => {
-        const title = card.getAttribute('data-name').toLowerCase();
-        const cat = card.getAttribute('data-cat-name').toLowerCase();
-        if (title.includes(query) || cat.includes(query)) {
-          card.style.display = 'flex';
-        } else {
-          card.style.display = 'none';
-        }
-      });
-    });
+    // Search filter (combined with active category)
+    document.getElementById('catalogSearchInput').addEventListener('input', applyCatalogFilter);
 
     // Add item to cart dengan pemilihan unit
     function addToCart(productId, unitId = null) {
@@ -776,40 +870,45 @@
       btnCheckout.className = 'btn-process-checkout ready';
       btnCheckoutText.textContent = 'Proses & Cetak Struk';
 
-      // Render items dengan rincian unit
+      // Render items dengan layout vertikal rapi (bebas overflow horizontal)
       listContainer.innerHTML = cart.map(item => {
         const prod = productsData.find(p => p.id === item.id);
         const otherInCartUnitIds = cart.filter(c => c.id === item.id && c.cart_item_key !== item.cart_item_key).map(c => c.id_unit);
         const selectableUnits = (prod && prod.available_units) ? prod.available_units.filter(u => !otherInCartUnitIds.includes(u.id_unit)) : [];
+        const unitLabel = item.unit_name || 'Unit 1';
+        const fullSpec = item.unit_spesifikasi ? `${unitLabel} — ${item.unit_spesifikasi}` : unitLabel;
 
         return `
-        <div class="cart-item-row" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 6px;">
-          <div class="cart-item-details" style="flex: 1;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px;">
-              <span class="cart-item-cat">${item.category}</span>
-              <span style="font-size: 11px; font-weight: 700; color: #0369a1; background: #e0f2fe; padding: 2px 7px; border-radius: 4px; border: 1px solid #bae6fd;">
-                ${item.unit_name || 'Unit'} ${item.unit_spesifikasi ? '(' + item.unit_spesifikasi + ')' : ''}
-              </span>
+        <div class="cart-item-row">
+          <div class="cart-item-top">
+            <div class="cart-item-badges">
+              <span class="cart-item-cat">${escapeHtmlAttr(item.category)}</span>
+              <span class="cart-unit-pill" title="${escapeHtmlAttr(fullSpec)}">${escapeHtmlAttr(unitLabel)}</span>
             </div>
-            <span class="cart-item-title" style="font-size: 13.5px; font-weight: 600; color: #1e293b;">${item.name}</span>
-            ${selectableUnits.length > 1 ? `
-              <div style="margin-top: 4px; display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 11px; color: #64748b;">Pilih Unit:</span>
-                <select onchange="changeCartItemUnit('${item.cart_item_key}', this.value)" style="font-size: 11.5px; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; color: #334155;">
-                  ${selectableUnits.map(u => `
-                    <option value="${u.id_unit}" ${u.id_unit === item.id_unit ? 'selected' : ''}>
-                      ${u.nama_unit} ${u.detail_spesifikasi ? '(' + u.detail_spesifikasi + ')' : ''}
-                    </option>
-                  `).join('')}
-                </select>
-              </div>
-            ` : ''}
-            <span class="cart-item-subcalc" style="color: var(--color-primary); font-weight: 700; font-size: 13px; display: block; margin-top: 4px;">${formatRupiah(item.price)} / sewa</span>
-          </div>
-          <div class="cart-item-controls" style="margin-left: 8px;">
-            <button type="button" class="btn-remove-item" onclick="removeFromCart('${item.cart_item_key}')" title="Hapus dari Keranjang">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <button type="button" class="btn-remove-item" onclick="removeFromCart('${item.cart_item_key}')" title="Hapus dari Keranjang" aria-label="Hapus item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
+          </div>
+
+          <div class="cart-item-title">${escapeHtmlAttr(item.name)}</div>
+          ${item.unit_spesifikasi ? `<div class="cart-item-spec" title="${escapeHtmlAttr(item.unit_spesifikasi)}">${escapeHtmlAttr(item.unit_spesifikasi)}</div>` : ''}
+
+          ${selectableUnits.length > 1 ? `
+            <div class="cart-unit-picker-row">
+              <label class="cart-unit-picker-lbl">Pilih Unit:</label>
+              <select class="cart-unit-select" onchange="changeCartItemUnit('${item.cart_item_key}', this.value)" title="${escapeHtmlAttr(fullSpec)}">
+                ${selectableUnits.map(u => `
+                  <option value="${u.id_unit}" ${u.id_unit === item.id_unit ? 'selected' : ''}>
+                    ${escapeHtmlAttr(u.nama_unit)}${u.detail_spesifikasi ? ' — ' + escapeHtmlAttr(u.detail_spesifikasi) : ''}
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+          ` : ''}
+
+          <div class="cart-item-bottom">
+            <span style="font-size: 11px; color: #71717a; font-weight: 500;">Tarif Sewa</span>
+            <span class="cart-item-subcalc">${formatRupiah(item.price)}</span>
           </div>
         </div>
       `;
@@ -1396,30 +1495,12 @@
           tgl_pakai: tglPakai
         });
         if (res && res.status === 'success' && res.data) {
-          productsData = res.data.map(p => {
-            let catKey = 'tari';
-            const katLower = (p.kategori || '').toLowerCase();
-            if (katLower.includes('pengantin')) catKey = 'pengantin';
-            else if (katLower.includes('kebaya') || katLower.includes('wisuda')) catKey = 'kebaya';
-            else if (katLower.includes('aksesoris')) catKey = 'pengantin';
+          productsData = mapApiProducts(res.data);
 
-            return {
-              id: p.id_produk,
-              name: p.nama_produk,
-              category: p.kategori,
-              catKey: catKey,
-              price: p.harga_sewa,
-              grade: p.kualitas,
-              stock: p.stok_siap,
-              stok_total: p.stok_total,
-              units: p.units || [],
-              available_units: p.available_units || [],
-              foto_url: p.foto_url || null,
-              status: p.status
-            };
-          });
-
+          categoriesData = buildDynamicCategories(rawApiCategories, productsData);
+          renderCategoryPills(categoriesData, productsData.length);
           renderCatalogGrid(productsData);
+          applyCatalogFilter();
 
           // Update unit pilihan di keranjang jika ada unit yang berubah ketersediaannya
           if (cart.length > 0) {
