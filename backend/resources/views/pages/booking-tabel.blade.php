@@ -454,15 +454,15 @@
 
   <!-- Modal 5: Pengembalian Barang & Input Denda -->
   <div class="modal-overlay" id="pengembalianBookingModal">
-    <div class="modal-card-box" style="max-width: 620px; max-height: 90vh; display: flex; flex-direction: column;">
-      <div class="modal-card-header" style="background: #f0fdf4; border-bottom: 1px solid #bbf7d0;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div style="width: 38px; height: 38px; border-radius: 8px; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
+    <div class="modal-card-box kembali-modal-box">
+      <div class="modal-card-header kembali-modal-header">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="kembali-header-icon">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
           </div>
           <div>
-            <h3 class="modal-card-title" style="margin: 0; font-size: 16.5px; color: #166534;">Pengembalian Barang & Denda</h3>
-            <span id="pengembalianSubtitle" style="font-size: 12px; color: #15803d; font-weight: 600;">Booking #0000 &bull; Konsumen</span>
+            <h3 class="modal-card-title" style="margin: 0; font-size: 16px; color: #09090b;">Pengembalian Barang &amp; Denda</h3>
+            <span id="pengembalianSubtitle" style="font-size: 12px; color: #71717a; font-weight: 500;">Booking #0000 &bull; Konsumen</span>
           </div>
         </div>
         <button type="button" class="btn-close-x" onclick="closeModal('pengembalianBookingModal')" aria-label="Tutup">
@@ -470,119 +470,122 @@
         </button>
       </div>
 
-      <form id="formPengembalianBooking" onsubmit="submitPengembalianBooking(event)" style="overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+      <form id="formPengembalianBooking" onsubmit="submitPengembalianBooking(event)" class="kembali-form-layout">
         <input type="hidden" id="kembaliBookingId">
-        
-        <!-- Summary Box -->
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center;">
+
+        <div class="kembali-scroll-body">
+          <!-- Summary Box -->
+          <div class="kembali-summary-card">
+            <div>
+              <div style="font-size: 11.5px; color: #71717a;">Penyewa / Konsumen</div>
+              <div style="font-weight: 700; color: #09090b; font-size: 14px; margin-top: 2px;" id="kembaliKonsumenNama">-</div>
+              <div style="font-size: 12px; color: #71717a; margin-top: 1px;" id="kembaliKonsumenPhone">-</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 11.5px; color: #71717a;">Rencana Kembali</div>
+              <div style="font-weight: 700; color: #09090b; font-size: 13.5px; margin-top: 2px;" id="kembaliTglRencana">-</div>
+              <div id="kembaliOverdueBadge" style="margin-top: 4px;">-</div>
+            </div>
+          </div>
+
+          <!-- 1. Kondisi Unit Saat Dikembalikan -->
           <div>
-            <div style="font-size: 11.5px; color: #64748b;">Penyewa / Konsumen</div>
-            <div style="font-weight: 700; color: #1e293b; font-size: 14px;" id="kembaliKonsumenNama">-</div>
-            <div style="font-size: 11.5px; color: #64748b;" id="kembaliKonsumenPhone">-</div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-size: 11.5px; color: #64748b;">Rencana Kembali (Pickin)</div>
-            <div style="font-weight: 700; color: #1e293b; font-size: 13.5px;" id="kembaliTglRencana">-</div>
-            <div id="kembaliOverdueBadge" style="margin-top: 3px;">-</div>
-          </div>
-        </div>
-
-        <!-- 1. Kondisi Unit Saat Dikembalikan -->
-        <div>
-          <label style="font-size: 13px; font-weight: 700; color: #1e293b; display: block; margin-bottom: 6px;">
-            1. Kondisi Unit Barang yang Dikembalikan
-          </label>
-          <div id="kembaliUnitsList" style="display: flex; flex-direction: column; gap: 8px;">
-            <!-- Dynamic unit rows -->
-          </div>
-        </div>
-
-        <!-- 2. Rincian & Input Denda -->
-        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 14px;">
-          <label style="font-size: 13px; font-weight: 700; color: #92400e; display: block; margin-bottom: 8px;">
-            2. Rincian Denda Pengembalian
-          </label>
-
-          <!-- Denda Keterlambatan (Otomatis 20%) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: center;">
-            <div>
-              <span style="font-size: 12.5px; font-weight: 600; color: #78350f;">Denda Keterlambatan (20% Otomatis)</span>
-              <div style="font-size: 11px; color: #b45309;" id="kembaliTelatHint">20% dari total sewa jika lewat tanggal kembali</div>
-            </div>
-            <div>
-              <input type="number" id="inputDendaKeterlambatan" min="0" step="1000" class="form-control-input" style="width: 100%; padding: 8px 10px; border: 1px solid #fcd34d; border-radius: 6px; font-size: 13px; font-weight: 700; color: #b45309; background: #fff;" oninput="recalcTotalDenda()">
-            </div>
-          </div>
-
-          <!-- Denda Kerusakan (Manual Input Kasir) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: center;">
-            <div>
-              <span style="font-size: 12.5px; font-weight: 600; color: #78350f;">Denda Kerusakan (Input Kasir)</span>
-              <div style="font-size: 11px; color: #b45309;">Nominal disesuaikan kondisi kerusakan barang</div>
-            </div>
-            <div>
-              <input type="number" id="inputDendaKerusakan" min="0" step="5000" class="form-control-input" style="width: 100%; padding: 8px 10px; border: 1px solid #fcd34d; border-radius: 6px; font-size: 13px; font-weight: 700; color: #b45309; background: #fff;" placeholder="0" oninput="recalcTotalDenda()">
-            </div>
-          </div>
-
-          <!-- Denda Kehilangan (Manual Input Kasir) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; align-items: center;">
-            <div>
-              <span style="font-size: 12.5px; font-weight: 600; color: #78350f;">Denda Kehilangan (Input Kasir)</span>
-              <div style="font-size: 11px; color: #b45309;">Nominal penggantian item/aksesoris yang hilang</div>
-            </div>
-            <div>
-              <input type="number" id="inputDendaKehilangan" min="0" step="5000" class="form-control-input" style="width: 100%; padding: 8px 10px; border: 1px solid #fcd34d; border-radius: 6px; font-size: 13px; font-weight: 700; color: #b45309; background: #fff;" placeholder="0" oninput="recalcTotalDenda()">
-            </div>
-          </div>
-
-          <!-- Catatan / Keterangan Denda -->
-          <div>
-            <label style="font-size: 12px; font-weight: 600; color: #78350f; display: block; margin-bottom: 4px;">Keterangan / Rincian Kerusakan & Kehilangan</label>
-            <input type="text" id="inputKeteranganDenda" class="form-control-input" style="width: 100%; padding: 7px 10px; border: 1px solid #fcd34d; border-radius: 6px; font-size: 12.5px;" placeholder="Contoh: Jahitan renda terlepas, aksesoris bross hilang 1 pcs">
-          </div>
-
-          <!-- Total Akumulasi Denda -->
-          <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #fcd34d; display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 700; font-size: 13px; color: #92400e;">TOTAL DENDA:</span>
-            <span id="displayTotalDenda" style="font-weight: 800; font-size: 17px; color: #dc2626;">Rp 0</span>
-          </div>
-        </div>
-
-        <!-- 3. Pembayaran Denda di Kasir -->
-        <div id="sectionPembayaranDenda" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 14px; display: none;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-            <label style="font-size: 13px; font-weight: 700; color: #166534; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-              <input type="checkbox" id="checkBayarDenda" checked onchange="toggleBayarDendaSection()" style="width: 16px; height: 16px; accent-color: #00b87c;">
-              <span>Bayar Denda Sekarang di Kasir</span>
+            <label class="kembali-section-label">
+              1. Kondisi Unit Barang yang Dikembalikan
             </label>
-            <span id="kembaliDendaStatusBadge" class="badge badge-success" style="font-size: 11px;">DENDA LUNAS</span>
+            <div id="kembaliUnitsList" style="display: flex; flex-direction: column; gap: 10px;">
+              <!-- Dynamic unit rows -->
+            </div>
           </div>
 
-          <div id="boxBayarDendaDetail" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div>
-              <label style="font-size: 11.5px; font-weight: 600; color: #166534; display: block; margin-bottom: 4px;">Metode Pembayaran</label>
-              <select id="selectMetodeBayarDenda" class="form-control-select" style="width: 100%; padding: 7px 10px; border: 1px solid #86efac; border-radius: 6px; font-size: 12.5px;">
-                <option value="TUNAI">TUNAI</option>
-                <option value="BANK">TRANSFER BANK</option>
-                <option value="QRIS">QRIS</option>
-              </select>
+          <!-- 2. Rincian & Input Denda -->
+          <div class="shadcn-denda-card">
+            <label class="kembali-section-label" style="margin-bottom: 4px;">
+              2. Rincian Denda Pengembalian
+            </label>
+
+            <!-- Denda Keterlambatan (Otomatis 20%) -->
+            <div class="denda-item-row">
+              <div>
+                <span class="denda-item-title">Denda Keterlambatan (20% Otomatis)</span>
+                <div class="denda-item-hint" id="kembaliTelatHint">20% dari total sewa jika lewat tanggal kembali</div>
+              </div>
+              <div>
+                <input type="number" id="inputDendaKeterlambatan" min="0" step="1000" class="denda-input" oninput="recalcTotalDenda()">
+              </div>
             </div>
-            <div>
-              <label style="font-size: 11.5px; font-weight: 600; color: #166534; display: block; margin-bottom: 4px;">Uang Diterima (Rp)</label>
-              <input type="number" id="inputUangDiterimaDenda" min="0" step="1000" class="form-control-input" style="width: 100%; padding: 7px 10px; border: 1px solid #86efac; border-radius: 6px; font-size: 12.5px; font-weight: 700;" oninput="recalcKembalianDenda()">
+
+            <!-- Denda Kerusakan (Manual Input Kasir) -->
+            <div class="denda-item-row">
+              <div>
+                <span class="denda-item-title">Denda Kerusakan (Input Kasir)</span>
+                <div class="denda-item-hint">Nominal disesuaikan kondisi kerusakan barang</div>
+              </div>
+              <div>
+                <input type="number" id="inputDendaKerusakan" min="0" step="5000" class="denda-input" placeholder="0" oninput="recalcTotalDenda()">
+              </div>
+            </div>
+
+            <!-- Denda Kehilangan (Manual Input Kasir) -->
+            <div class="denda-item-row" style="border-bottom: none; padding-bottom: 2px;">
+              <div>
+                <span class="denda-item-title">Denda Kehilangan (Input Kasir)</span>
+                <div class="denda-item-hint">Nominal penggantian item/aksesoris yang hilang</div>
+              </div>
+              <div>
+                <input type="number" id="inputDendaKehilangan" min="0" step="5000" class="denda-input" placeholder="0" oninput="recalcTotalDenda()">
+              </div>
+            </div>
+
+            <!-- Catatan / Keterangan Denda -->
+            <div class="denda-note-wrap">
+              <label class="denda-note-label" for="inputKeteranganDenda">Keterangan / Rincian Kerusakan &amp; Kehilangan</label>
+              <input type="text" id="inputKeteranganDenda" class="denda-note-input" placeholder="Contoh: Jahitan renda terlepas, aksesoris bross hilang 1 pcs">
+            </div>
+
+            <!-- Total Akumulasi Denda -->
+            <div class="denda-total-bar">
+              <span class="denda-total-label">Total Denda Pengembalian</span>
+              <span id="displayTotalDenda" class="denda-total-val">Rp 0</span>
             </div>
           </div>
-          <div id="rowKembalianDenda" style="margin-top: 8px; font-size: 12px; color: #166534; display: flex; justify-content: space-between;">
-            <span>Kembalian:</span>
-            <span id="valKembalianDenda" style="font-weight: 700;">Rp 0</span>
+
+          <!-- 3. Pembayaran Denda di Kasir -->
+          <div id="sectionPembayaranDenda" class="shadcn-denda-pay-card" style="display: none;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <label style="font-size: 13px; font-weight: 700; color: #09090b; cursor: pointer; display: flex; align-items: center; gap: 7px;">
+                <input type="checkbox" id="checkBayarDenda" checked onchange="toggleBayarDendaSection()" style="width: 16px; height: 16px; accent-color: #059669;">
+                <span>Bayar Denda Sekarang di Kasir</span>
+              </label>
+              <span id="kembaliDendaStatusBadge" class="badge badge-success" style="font-size: 11px;">DENDA LUNAS</span>
+            </div>
+
+            <div id="boxBayarDendaDetail" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <label style="font-size: 11.5px; font-weight: 600; color: #52525b; display: block; margin-bottom: 4px;">Metode Pembayaran</label>
+                <select id="selectMetodeBayarDenda" class="form-control-select" style="width: 100%; height: 36px; padding: 0 10px; border: 1px solid #e4e4e7; border-radius: 8px; font-size: 12.5px; background: #fff;">
+                  <option value="TUNAI">TUNAI</option>
+                  <option value="BANK">TRANSFER BANK</option>
+                  <option value="QRIS">QRIS</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size: 11.5px; font-weight: 600; color: #52525b; display: block; margin-bottom: 4px;">Uang Diterima (Rp)</label>
+                <input type="number" id="inputUangDiterimaDenda" min="0" step="1000" class="denda-input" style="text-align: left;" oninput="recalcKembalianDenda()">
+              </div>
+            </div>
+            <div id="rowKembalianDenda" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e4e4e7; font-size: 12.5px; color: #52525b; display: flex; justify-content: space-between;">
+              <span>Kembalian:</span>
+              <span id="valKembalianDenda" style="font-weight: 700; color: #09090b; font-variant-numeric: tabular-nums;">Rp 0</span>
+            </div>
           </div>
         </div>
 
-        <div class="modal-card-footer" style="padding: 10px 0 0 0; border: none; display: flex; justify-content: flex-end; gap: 8px;">
-          <button type="button" class="btn btn-secondary" onclick="closeModal('pengembalianBookingModal')">Batal</button>
-          <button type="submit" class="btn btn-primary" id="btnSubmitPengembalian" style="background: #00b87c; padding: 9px 24px; font-weight: 700;">
-            ✓ Selesai & Simpan Pengembalian
+        <div class="modal-card-footer kembali-modal-footer">
+          <button type="button" class="btn btn-outline-muted" onclick="closeModal('pengembalianBookingModal')">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitPengembalian">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span>Selesai &amp; Simpan Pengembalian</span>
           </button>
         </div>
       </form>
@@ -1249,7 +1252,7 @@
           overdueBadge.innerHTML = `<span class="badge badge-success" style="font-size: 11px;">✓ Tepat Waktu</span>`;
         }
 
-        // Render Units List
+        // Render Units List (Shadcn segmented condition selector, zero native dropdown overlap)
         const unitContainer = document.getElementById('kembaliUnitsList');
         const details = b.details || [];
         if (details.length > 0) {
@@ -1260,24 +1263,31 @@
             const currKondisi = d.kondisi_kembali || (d.unit ? d.unit.kondisi : 'Baik') || 'Baik';
 
             return `
-              <div class="kembali-unit-row" data-detail-id="${d.id_detail}" data-unit-id="${d.id_unit || ''}" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                <div>
-                  <div style="font-weight: 700; font-size: 13px; color: #1e293b;">${pName}</div>
-                  <div style="font-size: 11.5px; color: #0284c7; font-weight: 600;">${uName} ${spec ? '• ' + spec : ''}</div>
+              <div class="kembali-unit-row" data-detail-id="${d.id_detail}" data-unit-id="${d.id_unit || ''}">
+                <div class="kembali-unit-meta">
+                  <div class="kembali-unit-title">${pName}</div>
+                  <div class="kembali-unit-spec">${uName}${spec ? ' &bull; ' + spec : ''}</div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <label style="font-size: 12px; color: #475569; font-weight: 600;">Kondisi Kembali:</label>
-                  <select class="unit-kondisi-select" style="font-size: 12px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-weight: 600;" onchange="onUnitKondisiChange(this)">
-                    <option value="Baik" ${currKondisi === 'Baik' ? 'selected' : ''}>✓ Baik (Siap Disewa Lagi)</option>
-                    <option value="Rusak" ${currKondisi === 'Rusak' ? 'selected' : ''}>⚠️ Rusak (Ada Kerusakan)</option>
-                    <option value="Hilang" ${currKondisi === 'Hilang' ? 'selected' : ''}>✕ Hilang (Ganti Rugi)</option>
-                  </select>
+                <input type="hidden" class="unit-kondisi-select" value="${currKondisi}">
+                <div class="kondisi-segmented-grid" role="group" aria-label="Kondisi pengembalian unit">
+                  <button type="button" class="kondisi-pill-btn ${currKondisi === 'Baik' ? 'active-Baik' : ''}" onclick="selectUnitKondisi(this, 'Baik')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    <span>Baik (Siap Sewa)</span>
+                  </button>
+                  <button type="button" class="kondisi-pill-btn ${currKondisi === 'Rusak' ? 'active-Rusak' : ''}" onclick="selectUnitKondisi(this, 'Rusak')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <span>Rusak</span>
+                  </button>
+                  <button type="button" class="kondisi-pill-btn ${currKondisi === 'Hilang' ? 'active-Hilang' : ''}" onclick="selectUnitKondisi(this, 'Hilang')">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <span>Hilang</span>
+                  </button>
                 </div>
               </div>
             `;
           }).join('');
         } else {
-          unitContainer.innerHTML = `<div style="font-size: 12px; color: #94a3b8; text-align: center; padding: 10px;">Tidak ada detail barang</div>`;
+          unitContainer.innerHTML = `<div style="font-size: 12px; color: #71717a; text-align: center; padding: 12px; border: 1px dashed #e4e4e7; border-radius: 8px;">Tidak ada detail barang</div>`;
         }
 
         // Set Denda Keterlambatan Otomatis 20%
@@ -1303,6 +1313,22 @@
       } catch (err) {
         console.error('Gagal membuka modal pengembalian:', err);
         alert('Gagal memuat data pengembalian: ' + err.message);
+      }
+    }
+
+    function selectUnitKondisi(btnEl, val) {
+      const row = btnEl.closest('.kembali-unit-row');
+      if (!row) return;
+
+      row.querySelectorAll('.kondisi-pill-btn').forEach(b => {
+        b.classList.remove('active-Baik', 'active-Rusak', 'active-Hilang');
+      });
+      btnEl.classList.add('active-' + val);
+
+      const hiddenInput = row.querySelector('.unit-kondisi-select');
+      if (hiddenInput) {
+        hiddenInput.value = val;
+        onUnitKondisiChange(hiddenInput);
       }
     }
 
