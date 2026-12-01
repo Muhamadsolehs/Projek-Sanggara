@@ -62,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAccordions();
   initPaymentRadioCards();
   initBentoCalculator();
+  initAceternityLandingEffects();
 });
 
 // Format Currency
@@ -83,6 +84,7 @@ function initHeroDeck() {
       renderHeroDeck(index);
     });
   });
+  renderHeroDeck(0);
 }
 
 function renderHeroDeck(index) {
@@ -219,7 +221,7 @@ function renderCatalog() {
     const badgeClass = isReady ? 'ready' : '';
 
     return `
-      <div class="shadcn-card-product">
+      <div class="shadcn-card-product ac-spotlight" data-spotlight="true">
         <div class="product-image-ratio">
           ${item.foto_url
             ? `<img src="${item.foto_url}" alt="${item.nama_produk}" loading="lazy">`
@@ -264,22 +266,35 @@ function initTabsAndSearch() {
   }
 }
 
-// 6. Accordion Binding
+// 6. Accordion + Tracing Beam Binding
 function initAccordions() {
-  const triggers = document.querySelectorAll('.shadcn-accordion-trigger');
-  triggers.forEach(trig => {
-    trig.addEventListener('click', () => {
-      const item = trig.closest('.shadcn-accordion-item');
-      if (!item) return;
+  const items = Array.from(document.querySelectorAll('.shadcn-accordion-item'));
+  const progressEl = document.getElementById('faqTracingProgress');
 
+  const syncBeamProgress = (activeIndex) => {
+    if (!progressEl || items.length === 0) return;
+    const pct = Math.min(100, Math.max(18, Math.round(((activeIndex + 1) / items.length) * 100)));
+    progressEl.style.height = `${pct}%`;
+  };
+
+  items.forEach((item, idx) => {
+    const trig = item.querySelector('.shadcn-accordion-trigger');
+    if (!trig) return;
+    trig.addEventListener('click', () => {
       const isOpen = item.classList.contains('open');
-      document.querySelectorAll('.shadcn-accordion-item').forEach(i => i.classList.remove('open'));
+      items.forEach(i => i.classList.remove('open'));
 
       if (!isOpen) {
         item.classList.add('open');
+        syncBeamProgress(idx);
+      } else {
+        syncBeamProgress(0);
       }
     });
   });
+
+  const initialIdx = items.findIndex(i => i.classList.contains('open'));
+  syncBeamProgress(initialIdx >= 0 ? initialIdx : 0);
 }
 
 // 7. Payment Radio Cards Selection
@@ -405,6 +420,103 @@ _Pesan dibuat melalui Portal Resmi Sanggara. Mohon konfirmasi ketersediaan unit 
 
   closeBookingDialog();
   window.open(waUrl, '_blank');
+}
+
+// 10. Aceternity UI Interactions: Cursor Spotlight, 3D Console Tilt, Scroll-Spy & Reveal
+function initAceternityLandingEffects() {
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Delegated cursor-tracking spotlight for all [data-spotlight="true"] surfaces
+  document.addEventListener('mousemove', (e) => {
+    const card = e.target.closest('[data-spotlight="true"]');
+    if (card) {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
+    }
+  }, { passive: true });
+
+  // Hero stage ambient spotlight
+  const heroStage = document.getElementById('heroStage');
+  if (heroStage && !prefersReduced) {
+    heroStage.addEventListener('mousemove', (e) => {
+      const rect = heroStage.getBoundingClientRect();
+      heroStage.style.setProperty('--hero-spot-x', `${e.clientX - rect.left}px`);
+      heroStage.style.setProperty('--hero-spot-y', `${e.clientY - rect.top}px`);
+    }, { passive: true });
+  }
+
+  // Subtle 3D perspective tilt on Obsidian Showcase Console (desktop pointer only)
+  const consoleEl = document.getElementById('heroShowcaseConsole');
+  if (consoleEl && !prefersReduced && window.matchMedia('(pointer: fine)').matches) {
+    consoleEl.addEventListener('mousemove', (e) => {
+      if (window.innerWidth <= 1024) return;
+      const rect = consoleEl.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      const rotateX = (-y * 3.2).toFixed(2);
+      const rotateY = (x * 3.8).toFixed(2);
+      consoleEl.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+    });
+    consoleEl.addEventListener('mouseleave', () => {
+      consoleEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
+    });
+  }
+
+  // Sticky navbar scroll elevation + scroll-spy active link
+  const navbar = document.getElementById('topNavbar');
+  const navLinks = Array.from(document.querySelectorAll('.ac-floating-nav a'));
+  const sections = navLinks
+    .map(link => {
+      const id = link.getAttribute('href');
+      const el = id && id.startsWith('#') ? document.querySelector(id) : null;
+      return el ? { link, el } : null;
+    })
+    .filter(Boolean);
+
+  const onScroll = () => {
+    if (navbar) {
+      navbar.classList.toggle('is-scrolled', window.scrollY > 18);
+    }
+    const scrollPos = window.scrollY + 140;
+    let current = sections[0];
+    for (const item of sections) {
+      if (item.el.offsetTop <= scrollPos) {
+        current = item;
+      }
+    }
+    if (current) {
+      navLinks.forEach(l => l.classList.remove('active'));
+      current.link.classList.add('active');
+    }
+  };
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Progressive Scroll Reveal
+  const revealEls = document.querySelectorAll('.ac-reveal');
+  if (!prefersReduced && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          entry.target.classList.remove('will-reveal');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+    revealEls.forEach(el => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.92) {
+        el.classList.add('will-reveal');
+        observer.observe(el);
+      } else {
+        el.classList.add('is-visible');
+      }
+    });
+  }
 }
 
 // Expose globally
