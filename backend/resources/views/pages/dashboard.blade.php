@@ -111,35 +111,31 @@
 
       <!-- Content Workspace -->
       <main class="content-body">
-        <!-- Aceternity UI Spotlight + Meteors + Grid Welcome Banner -->
-        <div class="welcome-banner aceternity-spotlight-card" id="welcomeBannerCard" data-spotlight="true">
-          <div class="ac-beam-top"></div>
-          <div class="ac-meteors-layer" aria-hidden="true">
-            <span class="ac-meteor"></span>
-            <span class="ac-meteor"></span>
-            <span class="ac-meteor"></span>
-            <span class="ac-meteor"></span>
-            <span class="ac-meteor"></span>
-          </div>
-
+        <!-- Shadcn Overview Card Banner -->
+        <div class="welcome-banner shadcn-overview-card" id="welcomeBannerCard">
           <div class="banner-left">
             <div class="banner-icon-box">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 2l10 8H2l10-8z"></path></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M3 10h18M5 10v11M19 10v11M9 10v11M15 10v11M12 2l10 8H2l10-8z"></path></svg>
             </div>
             <div class="banner-title-area">
-              <div class="ac-shimmer-pill">
-                <span class="ac-live-dot"></span>
-                <span>SANGGARA REAL-TIME ENGINE &bull; GALERI SBF</span>
+              <div class="shadcn-pill-badge">
+                <span class="shadcn-status-dot"></span>
+                <span>Galeri SBF &bull; Real-Time Workspace</span>
               </div>
               <h2 class="banner-heading">
-                Selamat Datang, <span class="ac-gradient-text">{{ auth()->user()?->nama_lengkap ?? 'Admin SBF' }}</span>
+                Selamat Datang, {{ auth()->user()?->nama_lengkap ?? 'Admin SBF' }}
               </h2>
               <p class="banner-desc">Pantau arus kas, jadwal sewa anti-bentrok, dan kesiapan unit busana secara real-time.</p>
             </div>
           </div>
 
           <div class="banner-actions-right">
-            <a href="{{ url('/kasir') }}" class="btn-ac-moving-border">
+            <div class="shadcn-quick-links">
+              <a href="{{ url('/booking-kalender') }}" class="btn-shadcn-outline-sm">Kalender</a>
+              <a href="{{ url('/data-nota') }}" class="btn-shadcn-outline-sm">Data Nota</a>
+              <a href="{{ url('/kelola-unit') }}" class="btn-shadcn-outline-sm">Kelola Unit</a>
+            </div>
+            <a href="{{ url('/kasir') }}" class="btn-shadcn-primary-sm">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
               <span>Buka Kasir POS &rarr;</span>
             </a>
@@ -160,9 +156,9 @@
           $dashHighlights = $dashboard['highlights'] ?? null;
         @endphp
 
-        <!-- 4 Aceternity CardSpotlight KPI Metrics -->
+        <!-- 4 Shadcn KPI Metrics -->
         <div class="stat-cards-grid">
-          <div class="stat-card" data-spotlight="true">
+          <div class="stat-card">
             <div class="stat-card-header">
               <span class="stat-card-title">Surplus Keuangan Bersih</span>
               <div class="stat-icon-wrapper icon-blue">
@@ -176,7 +172,7 @@
             </div>
           </div>
 
-          <div class="stat-card" data-spotlight="true">
+          <div class="stat-card">
             <div class="stat-card-header">
               <span class="stat-card-title">Total Transaksi Booking</span>
               <div class="stat-icon-wrapper icon-cyan">
@@ -190,7 +186,7 @@
             </div>
           </div>
 
-          <div class="stat-card" data-spotlight="true">
+          <div class="stat-card">
             <div class="stat-card-header">
               <span class="stat-card-title">Pasar Terbesar (17 Kec.)</span>
               <div class="stat-icon-wrapper icon-yellow">
@@ -204,7 +200,7 @@
             </div>
           </div>
 
-          <div class="stat-card" data-spotlight="true">
+          <div class="stat-card">
             <div class="stat-card-header">
               <span class="stat-card-title">Kesiapan Busana & Aksesoris</span>
               <div class="stat-icon-wrapper icon-green">
@@ -219,10 +215,10 @@
           </div>
         </div>
 
-        <!-- Middle Analytics Bento Row -->
+        <!-- Middle Analytics Shadcn Row -->
         <div class="analytics-row">
           <!-- Arus Kas & Performa Kategori -->
-          <div class="card ac-bento-card" data-spotlight="true">
+          <div class="card shadcn-card">
             <div class="card-header-flex">
               <div>
                 <h3 class="card-title">Kesimpulan Arus Kas & Performa Kategori</h3>
@@ -231,15 +227,15 @@
               <a href="{{ url('/analisa-keuangan') }}" class="card-link">Lihat Detail &rarr;</a>
             </div>
 
-            <!-- Visual Bar Chart with Aceternity Animated Tooltips -->
+            <!-- Visual Bar Chart with Shadcn Hover Tooltips -->
             <div class="cashflow-chart-container" id="cashflowChartContainer">
               @if(count($dashCashflow) > 0)
                 @foreach($dashCashflow as $m)
                   <div class="chart-month-col">
-                    <div class="ac-chart-tooltip">
-                      <div class="ac-tooltip-title">{{ $m['nama_bulan'] }} {{ date('Y') }}</div>
-                      <div class="ac-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>{{ $m['pemasukan_formatted'] }}</strong></div>
-                      <div class="ac-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>{{ $m['pengeluaran_formatted'] }}</strong></div>
+                    <div class="shadcn-chart-tooltip">
+                      <div class="shadcn-tooltip-title">{{ $m['nama_bulan'] }} {{ date('Y') }}</div>
+                      <div class="shadcn-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>{{ $m['pemasukan_formatted'] }}</strong></div>
+                      <div class="shadcn-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>{{ $m['pengeluaran_formatted'] }}</strong></div>
                     </div>
                     <div class="bars-pair">
                       <div class="bar bar-green" style="height: {{ $m['bar_in_height'] }}px;"></div>
@@ -274,7 +270,7 @@
           </div>
 
           <!-- Top 5 Kecamatan -->
-          <div class="card ac-bento-card" data-spotlight="true">
+          <div class="card shadcn-card">
             <div class="card-header-flex">
               <div>
                 <h3 class="card-title">Top 5 Kecamatan</h3>
@@ -311,8 +307,8 @@
           </div>
         </div>
 
-        <!-- Bottom Inventory Status Bento Card -->
-        <div class="card ac-bento-card" data-spotlight="true">
+        <!-- Bottom Inventory Status Card -->
+        <div class="card shadcn-card">
           <div class="card-header-flex" style="margin-bottom: 0;">
             <div>
               <h3 class="card-title">Status Kondisi Inventaris</h3>
@@ -323,7 +319,7 @@
                 <span class="inv-legend-pill"><span class="inv-dot" style="background:#ef4444;"></span> Perbaikan (<span id="invLegRusak">{{ $dashKs['rusak'] ?? 0 }}</span>)</span>
               </div>
             </div>
-            <span class="badge badge-info" id="inventoryTotalBadge" style="font-size: 13px; font-weight: 700;">{{ $dashKs ? "{$dashKs['total_unit']} Unit ({$dashKs['total_produk']} Produk)" : '0 Unit' }}</span>
+            <span class="badge badge-info" id="inventoryTotalBadge" style="font-size: 12.5px; font-weight: 600;">{{ $dashKs ? "{$dashKs['total_unit']} Unit ({$dashKs['total_produk']} Produk)" : '0 Unit' }}</span>
           </div>
           <div class="inventory-status-bar">
             <div class="segment-siap" id="segmentSiap" style="width: {{ $dashKs['persen_siap'] ?? '0%' }};" title="Siap Sewa: {{ $dashKs['siap_sewa'] ?? 0 }} Unit ({{ $dashKs['persen_siap'] ?? '0%' }})"></div>
@@ -331,33 +327,6 @@
             <div class="segment-cuci" id="segmentCuci" style="width: {{ $dashKs['persen_cuci'] ?? '0%' }};" title="Sedang Dicuci: {{ $dashKs['cuci'] ?? 0 }} Unit ({{ $dashKs['persen_cuci'] ?? '0%' }})"></div>
             <div class="segment-rusak" id="segmentRusak" style="width: {{ $dashKs['persen_rusak'] ?? '0%' }};" title="Perbaikan: {{ $dashKs['rusak'] ?? 0 }} Unit ({{ $dashKs['persen_rusak'] ?? '0%' }})"></div>
           </div>
-        </div>
-
-        <!-- Aceternity Floating Dock (Quick Action Launcher) -->
-        <div class="ac-floating-dock-wrap">
-          <nav class="ac-floating-dock" aria-label="Akses Cepat Sanggara">
-            <span class="ac-dock-label">Aksi Cepat</span>
-            <a href="{{ url('/kasir') }}" class="ac-dock-item" title="Buka Kasir POS">
-              <span class="ac-dock-tooltip">Kasir POS</span>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-            </a>
-            <a href="{{ url('/booking-kalender') }}" class="ac-dock-item" title="Kalender Jadwal Sewa">
-              <span class="ac-dock-tooltip">Kalender Sewa</span>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-            </a>
-            <a href="{{ url('/data-nota') }}" class="ac-dock-item" title="Data Nota & Pelunasan">
-              <span class="ac-dock-tooltip">Data Nota</span>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-            </a>
-            <a href="{{ url('/kelola-unit') }}" class="ac-dock-item" title="Kelola Unit Fisik">
-              <span class="ac-dock-tooltip">Kelola Unit</span>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-            </a>
-            <a href="{{ url('/laporan-pemasukan') }}" class="ac-dock-item" title="Laporan Pemasukan">
-              <span class="ac-dock-tooltip">Laporan Kas</span>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            </a>
-          </nav>
         </div>
       </main>
 
@@ -463,17 +432,17 @@
             }
           }
 
-          // 5. Arus Kas 12 Bulan (Bar Chart Dinamis dengan Aceternity Animated Tooltip)
+          // 5. Arus Kas 12 Bulan (Bar Chart Dinamis dengan Shadcn Hover Tooltip)
           if (Array.isArray(res.data.arus_kas_12_bulan) && res.data.arus_kas_12_bulan.length > 0) {
             const chartContainer = document.getElementById('cashflowChartContainer');
             const curYear = new Date().getFullYear();
             if (chartContainer) {
               chartContainer.innerHTML = res.data.arus_kas_12_bulan.map(m => `
                 <div class="chart-month-col">
-                  <div class="ac-chart-tooltip">
-                    <div class="ac-tooltip-title">${m.nama_bulan} ${curYear}</div>
-                    <div class="ac-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>${m.pemasukan_formatted}</strong></div>
-                    <div class="ac-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>${m.pengeluaran_formatted}</strong></div>
+                  <div class="shadcn-chart-tooltip">
+                    <div class="shadcn-tooltip-title">${m.nama_bulan} ${curYear}</div>
+                    <div class="shadcn-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>${m.pemasukan_formatted}</strong></div>
+                    <div class="shadcn-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>${m.pengeluaran_formatted}</strong></div>
                   </div>
                   <div class="bars-pair">
                     <div class="bar bar-green" style="height: ${m.bar_in_height}px;"></div>
@@ -537,20 +506,6 @@
       }
     }
 
-    // Aceternity UI Interactive Mouse-Tracking Spotlight Controller
-    function initAceternitySpotlights() {
-      const cards = document.querySelectorAll('[data-spotlight="true"]');
-      cards.forEach(card => {
-        card.addEventListener('mousemove', (e) => {
-          const rect = card.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const y = e.clientY - rect.top;
-          card.style.setProperty('--spot-x', `${x}px`);
-          card.style.setProperty('--spot-y', `${y}px`);
-        });
-      });
-    }
-
     function toggleWelcomeBanner() {
       const banner = document.getElementById('welcomeBannerCard');
       if (banner) {
@@ -559,7 +514,6 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      initAceternitySpotlights();
       loadDashboardRealData();
     });
   </script>

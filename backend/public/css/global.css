@@ -6,36 +6,36 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  /* Brand Primary Colors */
-  --color-primary: #00b87c;
-  --color-primary-rgb: 0, 184, 124;
-  --color-primary-dark: #009e69;
-  --color-primary-light: #e6f8f2;
-  --color-primary-gradient: linear-gradient(135deg, #00c988 0%, #00a66d 100%);
+  /* Brand Primary Colors (Shadcn Emerald Accent) */
+  --color-primary: #059669;
+  --color-primary-rgb: 5, 150, 105;
+  --color-primary-dark: #047857;
+  --color-primary-light: #ecfdf5;
+  --color-primary-gradient: linear-gradient(135deg, #10b981 0%, #059669 100%);
   
   /* Status & Accent Colors */
   --color-blue: #0284c7;
   --color-blue-dark: #0369a1;
-  --color-blue-light: #e0f2fe;
+  --color-blue-light: #f0f9ff;
   --color-teal: #0d9488;
-  --color-teal-light: #ccfbf1;
+  --color-teal-light: #f0fdfa;
   --color-amber: #f59e0b;
-  --color-amber-light: #fef3c7;
+  --color-amber-light: #fffbeb;
   --color-red: #ef4444;
-  --color-red-light: #fee2e2;
+  --color-red-light: #fef2f2;
   --color-purple: #8b5cf6;
-  --color-purple-light: #ede9fe;
+  --color-purple-light: #f5f3ff;
 
-  /* Neutrals */
+  /* Neutrals (Shadcn Zinc Scale) */
   --color-white: #ffffff;
-  --color-bg: #f8fafc;
+  --color-bg: #fafafa;
   --color-bg-card: #ffffff;
-  --color-border: #e2e8f0;
-  --color-border-light: #f1f5f9;
-  --color-text-main: #1e293b;
-  --color-text-muted: #64748b;
-  --color-text-light: #94a3b8;
-  --color-placeholder: #cbd5e1;
+  --color-border: #e4e4e7;
+  --color-border-light: #e4e4e7;
+  --color-text-main: #09090b;
+  --color-text-muted: #71717a;
+  --color-text-light: #a1a1aa;
+  --color-placeholder: #a1a1aa;
 
   /* Typography */
   --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -45,23 +45,23 @@
   --sidebar-collapsed-width: 72px;
   --header-height: 70px;
   
-  /* Border Radius */
+  /* Border Radius (Shadcn Consistent Scale) */
   --radius-xs: 4px;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
-  --shadow-dropdown: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-  --shadow-primary: 0 4px 14px rgba(0, 184, 124, 0.25);
+  /* Shadows (Shadcn Minimalist Shadows) */
+  --shadow-sm: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
+  --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-dropdown: 0 10px 25px -5px rgba(9, 9, 11, 0.1), 0 4px 10px -6px rgba(9, 9, 11, 0.05);
+  --shadow-primary: 0 1px 2px rgba(5, 150, 105, 0.25);
   
   /* Transitions */
   --transition-fast: 0.15s ease;
-  --transition-normal: 0.25s ease;
+  --transition-normal: 0.2s ease;
 }
 
 /* --------------------------------------------------------------------------
@@ -1105,215 +1105,333 @@ html.sidebar-closed .header-brand-logo {
 
 
 /* ==========================================================================
-   ACETERNITY UI GLOBAL DESIGN LAYER (SYSTEM-WIDE ENHANCEMENTS)
-   Dot Grid Workspace, Grid-Masked Sidebar, Glass Navbar, CardSpotlight,
-   Glowing Buttons/Inputs, Interactive Table Rows, & Global Floating Dock
+   SHADCN/UI GLOBAL DESIGN LAYER (LIGHTWEIGHT, ZERO-PLUGIN)
+   Clean Zinc Surfaces, Hairline Borders (#e4e4e7), Tabular Numerals,
+   Accessible Focus Rings, & Crisp Card/Table/Input/Button Primitives
    ========================================================================== */
 
-/* 1. Dot-Grid Ambient Canvas across all App Workspaces */
+:root {
+  --shadcn-bg: #fafafa;
+  --shadcn-card: #ffffff;
+  --shadcn-fg: #09090b;
+  --shadcn-muted: #f4f4f5;
+  --shadcn-muted-fg: #71717a;
+  --shadcn-border: #e4e4e7;
+  --shadcn-border-hover: #d4d4d8;
+  --shadcn-emerald: #059669;
+  --shadcn-emerald-hover: #047857;
+  --shadcn-emerald-soft: #ecfdf5;
+  --shadcn-emerald-border: #a7f3d0;
+  --shadcn-ring: rgba(5, 150, 105, 0.22);
+}
+
+/* 1. Clean Neutral Workspace Canvas */
 .app-main {
-  background-color: #f8fafc;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-color: var(--shadcn-bg);
 }
 
-/* 2. Aceternity Grid-Masked Emerald Sidebar */
+/* 2. Refined Emerald Sidebar (Zero Grid Overlay Overhead) */
 .app-sidebar {
-  background: linear-gradient(180deg, #059669 0%, #047857 62%, #064e3b 100%);
-  box-shadow: 4px 0 24px -8px rgba(6, 78, 59, 0.28);
-}
-
-.app-sidebar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 26px 26px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, transparent 90%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, transparent 90%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.sidebar-header,
-.sidebar-nav {
-  position: relative;
-  z-index: 1;
+  background: linear-gradient(180deg, #059669 0%, #047857 100%);
+  border-right: 1px solid rgba(4, 120, 87, 0.18);
+  box-shadow: none;
 }
 
 .nav-item {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-item:hover {
-  transform: translateX(3px);
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .nav-item.active {
   background: rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
-  box-shadow: inset 3px 0 0 #6ee7b7, 0 4px 14px -4px rgba(0, 0, 0, 0.16);
+  box-shadow: inset 3px 0 0 #a7f3d0;
+  font-weight: 600;
 }
 
-/* 3. Aceternity Glassmorphic Sticky Topbar */
+.subnav-item {
+  border-radius: 6px;
+}
+
+/* 3. Crisp Shadcn Sticky Topbar */
 .app-header {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--shadcn-border);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
 }
 
-/* 4. Global CardSpotlight Hover Effect (Zero Stacking Conflict) */
+.btn-icon-badge {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--shadcn-muted-fg);
+}
+
+.btn-icon-badge:hover {
+  background-color: var(--shadcn-muted);
+  border-color: var(--shadcn-border);
+  color: var(--shadcn-fg);
+}
+
+.user-profile {
+  border-left: 1px solid var(--shadcn-border);
+  border-radius: 9px;
+}
+
+.user-profile:hover {
+  background-color: var(--shadcn-muted);
+}
+
+.user-name {
+  color: var(--shadcn-fg);
+}
+
+.user-role {
+  color: var(--shadcn-muted-fg);
+}
+
+/* 4. Shadcn Card Primitives */
 .card {
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 2px 12px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.02);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  background: var(--shadcn-card);
+  border: 1px solid var(--shadcn-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+  transition: border-color 0.15s ease;
 }
 
-.card:hover {
-  border-color: rgba(16, 185, 129, 0.3);
-  background-image: radial-gradient(
-    360px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-    rgba(16, 185, 129, 0.055),
-    transparent 70%
-  );
-  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.09), 0 0 0 1px rgba(16, 185, 129, 0.12);
+.card-title {
+  color: var(--shadcn-fg);
+  letter-spacing: -0.025em;
 }
 
-/* 5. Aceternity Interactive Buttons, Search & Table Rows */
+.card-subtitle {
+  color: var(--shadcn-muted-fg);
+}
+
+.page-title {
+  color: var(--shadcn-fg);
+  letter-spacing: -0.025em;
+}
+
+/* 5. Shadcn Buttons & Focus Rings */
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:focus-visible,
+.search-input:focus-visible,
+.filter-select:focus-visible,
+.form-control:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--shadcn-ring);
+}
+
 .btn-primary {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  box-shadow: 0 4px 14px -2px rgba(16, 185, 129, 0.38);
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
+  background-color: var(--shadcn-emerald);
+  color: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.25);
 }
 
 .btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.48);
-  filter: brightness(1.03);
+  background-color: var(--shadcn-emerald-hover);
 }
 
-.search-input:focus,
-.filter-select:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+.btn-outline-primary {
+  background-color: #ffffff;
+  color: var(--shadcn-emerald);
+  border: 1px solid var(--shadcn-emerald-border);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--shadcn-emerald-soft);
+  border-color: var(--shadcn-emerald);
+}
+
+.btn-outline-muted {
+  background-color: #ffffff;
+  color: var(--shadcn-fg);
+  border: 1px solid var(--shadcn-border);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+}
+
+.btn-outline-muted:hover {
+  background-color: var(--shadcn-muted);
+  border-color: var(--shadcn-border-hover);
+}
+
+.btn-blue {
+  background-color: #09090b;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.15);
+}
+
+.btn-blue:hover {
+  background-color: #27272a;
+}
+
+.btn-cyan {
+  background-color: #ffffff;
+  color: var(--shadcn-fg);
+  border: 1px solid var(--shadcn-border);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.04);
+}
+
+.btn-cyan:hover {
+  background-color: var(--shadcn-muted);
+  border-color: var(--shadcn-border-hover);
+}
+
+/* 6. Shadcn Inputs, Search & Filter Controls */
+.search-input,
+.date-filter-picker,
+.select-filter-wrapper {
+  border-color: var(--shadcn-border);
+  border-radius: 8px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+}
+
+.search-input:focus {
+  border-color: var(--shadcn-emerald);
+  box-shadow: 0 0 0 3px var(--shadcn-ring);
+}
+
+.filter-badge-btn {
+  background-color: var(--shadcn-muted);
+  color: var(--shadcn-fg);
+  border-right: 1px solid var(--shadcn-border);
+}
+
+.filter-select {
+  color: var(--shadcn-fg);
+}
+
+/* 7. Shadcn Data Table & Numeric Alignment */
+.table-responsive {
+  border: 1px solid var(--shadcn-border);
+  border-radius: 10px;
+  background-color: #ffffff;
 }
 
 .data-table th {
-  background-color: rgba(248, 250, 252, 0.7);
+  background-color: #fafafa;
+  color: var(--shadcn-muted-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--shadcn-border);
+  padding: 12px 16px;
 }
 
-.data-table tr {
-  transition: background-color 0.15s ease;
+.data-table td {
+  color: var(--shadcn-fg);
+  border-bottom: 1px solid var(--shadcn-border);
+  padding: 13px 16px;
+  font-variant-numeric: tabular-nums;
 }
 
-.data-table tr:hover td {
-  background-color: rgba(16, 185, 129, 0.045);
+.data-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
-/* 6. Global Aceternity Floating Dock */
-.ac-floating-dock-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 28px;
+.data-table tbody tr {
+  transition: background-color 0.12s ease;
 }
 
-.ac-floating-dock {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  border-radius: 20px;
-  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(16, 185, 129, 0.08);
+.data-table tbody tr:hover td {
+  background-color: #f4f4f5;
 }
 
-.ac-dock-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
-  padding-right: 8px;
-  border-right: 1px solid #e2e8f0;
-  margin-right: 2px;
+.action-btn {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--shadcn-muted-fg);
 }
 
-.ac-dock-item {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #334155;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+.action-btn:hover {
+  background-color: #ffffff;
+  border-color: var(--shadcn-border);
+  color: var(--shadcn-fg);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);
 }
 
-.ac-dock-item.active {
-  background: #ecfdf5;
-  color: #059669;
+/* 8. Shadcn Badges */
+.badge {
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.badge-success {
+  background-color: #ecfdf5;
+  color: #047857;
   border-color: #a7f3d0;
 }
 
-.ac-dock-item:hover {
-  transform: translateY(-6px) scale(1.16);
-  background: #09090b;
-  color: #34d399;
-  border-color: #27272a;
-  box-shadow: 0 10px 20px -6px rgba(9, 9, 11, 0.35);
-  z-index: 5;
+.badge-danger {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
 }
 
-.ac-dock-tooltip {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  background: #09090b;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 7px;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+.badge-info {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
 }
 
-.ac-dock-item:hover .ac-dock-tooltip {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
+.badge-warning {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
 }
 
-/* 7. Ensure clean Thermal Print output on Nota & Reports */
+/* 9. Clean Shadcn Dialogs, Modals & Footer */
+.modal-backdrop-overlay,
+.modal-overlay,
+.sanggara-dialog-overlay {
+  background: rgba(9, 9, 11, 0.52);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.sanggara-dialog-box {
+  border-radius: 14px;
+  border: 1px solid var(--shadcn-border);
+  box-shadow: 0 16px 40px -12px rgba(9, 9, 11, 0.25);
+}
+
+.sanggara-toast {
+  border-radius: 10px;
+  border: 1px solid var(--shadcn-border);
+  box-shadow: 0 8px 20px -6px rgba(9, 9, 11, 0.14);
+}
+
+.app-footer {
+  background-color: #ffffff;
+  border-top: 1px solid var(--shadcn-border);
+  box-shadow: none;
+}
+
+/* 10. Clean Thermal Print output on Nota & Reports */
 @media print {
   .app-main {
-    background-image: none !important;
     background-color: #ffffff !important;
   }
-  .ac-floating-dock-wrap,
   .app-header,
   .app-sidebar,
   .app-footer {
     display: none !important;
-  }
-}
-
-@media (max-width: 768px) {
-  .ac-dock-label {
-    display: none;
   }
 }
