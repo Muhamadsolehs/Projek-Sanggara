@@ -4,64 +4,46 @@
  */
 
 let catalogProducts = [];
+let catalogCategories = [];
 let activeTab = 'all';
 
-// Interactive Hero Costume Showcase Data
-const heroCostumes = [
+function formatIdShortDate(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'short'
+  }).format(d);
+}
+
+// Interactive Hero Costume Showcase Data (populated dynamically from database)
+let heroCostumes = [
   {
     id: 1,
-    name: "Busana Tari Jaipong Sutra",
-    category: "Busana Tari Tradisional",
-    desc: "Bahan sutra halus, bordir prada emas, lengkap selendang &bull; Grade A",
+    tabLabel: "Koleksi Pilihan",
+    name: "Memuat koleksi galeri...",
+    category: "Galeri SBF",
+    desc: "Mengambil data real-time dari database Sanggara...",
     price: 150000,
     dp: 37500,
-    statusText: "3 Unit Bebas &bull; Siap Disewa",
-    image: "/uploads/produk/prod_1_1795514255.png",
-    stepper: {
-      ambil: "Jumat, 29 Nov",
-      pakai: "Sabtu, 30 Nov",
-      kembali: "Minggu, 01 Des"
-    }
-  },
-  {
-    id: 2,
-    name: "Kebaya Modern Brokat Emas",
-    category: "Kebaya Wisuda & Resepsi",
-    desc: "Brokat perancis premium, furing katun adem, kancing mutiara &bull; Grade A",
-    price: 120000,
-    dp: 30000,
-    statusText: "2 Unit Bebas &bull; Siap Disewa",
+    statusText: "Memeriksa ketersediaan unit...",
     image: "/image/logo.png",
     stepper: {
-      ambil: "Kamis, 28 Nov",
-      pakai: "Jumat, 29 Nov",
-      kembali: "Sabtu, 30 Nov"
-    }
-  },
-  {
-    id: 5,
-    name: "Gaun Pengantin Sunda Siger Melati",
-    category: "Pengantin & Adat Sunda",
-    desc: "Paket lengkap siger sunda, kembang goyang, ronce melati steril &bull; Super Premium",
-    price: 350000,
-    dp: 87500,
-    statusText: "1 Unit Tersedia &bull; Reservasi Cepat",
-    image: "/image/logo.png",
-    stepper: {
-      ambil: "Sabtu, 30 Nov",
-      pakai: "Minggu, 01 Des",
-      kembali: "Senin, 02 Des"
+      ambil: formatIdShortDate(0),
+      pakai: formatIdShortDate(1),
+      kembali: formatIdShortDate(2)
     }
   }
 ];
 
 document.addEventListener('DOMContentLoaded', () => {
   initHeroDeck();
-  initCatalogFeed();
   initTabsAndSearch();
   initAccordions();
   initPaymentRadioCards();
   initBentoCalculator();
+  initCatalogFeed();
   initAceternityLandingEffects();
 });
 
@@ -74,21 +56,33 @@ function formatRupiah(num) {
   }).format(num);
 }
 
+function normalizeCategoryKey(name) {
+  return String(name || 'Lainnya').trim().toLowerCase();
+}
+
+function escapeHtmlAttr(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 // 1. Interactive Hero Costume Deck Switcher
 function initHeroDeck() {
-  const switchBtns = document.querySelectorAll('.btn-deck-switch');
-  switchBtns.forEach((btn, index) => {
-    btn.addEventListener('click', () => {
-      switchBtns.forEach(b => b.classList.remove('active'));
+  const selector = document.getElementById('heroDeckSelector');
+  if (selector) {
+    selector.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-deck-switch');
+      if (!btn) return;
+      selector.querySelectorAll('.btn-deck-switch').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      renderHeroDeck(index);
+      const idx = parseInt(btn.getAttribute('data-deck') || '0', 10);
+      renderHeroDeck(idx);
     });
-  });
+  }
   renderHeroDeck(0);
 }
 
 function renderHeroDeck(index) {
   const data = heroCostumes[index] || heroCostumes[0];
+  if (!data) return;
   const thumbEl = document.getElementById('heroDeckThumb');
   const catEl = document.getElementById('heroDeckCat');
   const nameEl = document.getElementById('heroDeckName');
@@ -101,7 +95,7 @@ function renderHeroDeck(index) {
   const quickBookBtn = document.getElementById('heroQuickBookBtn');
 
   if (thumbEl) {
-    thumbEl.src = data.image;
+    thumbEl.src = data.image || '/image/logo.png';
     thumbEl.alt = data.name;
   }
   if (catEl) catEl.textContent = data.category;
@@ -120,39 +114,199 @@ function renderHeroDeck(index) {
 }
 
 // 2. Bento Interactive DP Calculator
+function updateBentoCalculator() {
+  const select = document.getElementById('bentoCalcSelect');
+  if (!select) return;
+  const val = Number(select.value || 150000);
+  const dp = Math.round(val * 0.25);
+  const sisa = val - dp;
+
+  const dpEl = document.getElementById('bentoDpResult');
+  const sisaEl = document.getElementById('bentoSisaResult');
+
+  if (dpEl) dpEl.textContent = formatRupiah(dp);
+  if (sisaEl) sisaEl.textContent = formatRupiah(sisa);
+}
+
 function initBentoCalculator() {
   const select = document.getElementById('bentoCalcSelect');
   if (!select) return;
-
-  const updateCalc = () => {
-    const val = Number(select.value || 150000);
-    const dp = Math.round(val * 0.25);
-    const sisa = val - dp;
-
-    const dpEl = document.getElementById('bentoDpResult');
-    const sisaEl = document.getElementById('bentoSisaResult');
-
-    if (dpEl) dpEl.textContent = formatRupiah(dp);
-    if (sisaEl) sisaEl.textContent = formatRupiah(sisa);
-  };
-
-  select.addEventListener('change', updateCalc);
-  updateCalc();
+  select.addEventListener('change', updateBentoCalculator);
+  updateBentoCalculator();
 }
 
-// 3. Fetch & Initialize Products Catalog
+function hydrateHeroAndBentoFromDB() {
+  // A. Hero Metrics Strip
+  const totalReadyUnits = catalogProducts.reduce((sum, p) => sum + (Number(p.stok_siap) || 0), 0);
+  const metricUnitsEl = document.getElementById('heroMetricUnitsVal');
+  const metricProdukEl = document.getElementById('heroMetricProdukVal');
+  const metricKatEl = document.getElementById('heroMetricKategoriVal');
+
+  if (metricUnitsEl) metricUnitsEl.textContent = `${totalReadyUnits} Unit`;
+  if (metricProdukEl) metricProdukEl.textContent = `${catalogProducts.length} Koleksi`;
+  if (metricKatEl) metricKatEl.textContent = `${catalogCategories.length} Kategori`;
+
+  // B. Hero Showcase Console (Pick up to 3 featured products, preferring distinct categories & available stock)
+  const featured = [];
+  const usedCat = new Set();
+  const sortedProds = [...catalogProducts].sort((a, b) => (b.stok_siap || 0) - (a.stok_siap || 0));
+
+  for (const p of sortedProds) {
+    if (featured.length >= 3) break;
+    const ck = normalizeCategoryKey(p.kategori);
+    if (!usedCat.has(ck)) {
+      usedCat.add(ck);
+      featured.push(p);
+    }
+  }
+  for (const p of sortedProds) {
+    if (featured.length >= 3) break;
+    if (!featured.some(f => f.id_produk === p.id_produk)) {
+      featured.push(p);
+    }
+  }
+
+  if (featured.length > 0) {
+    const ambilStr = formatIdShortDate(0);
+    const pakaiStr = formatIdShortDate(1);
+    const kembaliStr = formatIdShortDate(2);
+
+    heroCostumes = featured.map(p => {
+      const price = Number(p.harga_sewa || 0);
+      const dp = Math.round(price * 0.25);
+      const stokSiap = Number(p.stok_siap || 0);
+      const stokTotal = Number(p.stok_total || stokSiap || 1);
+      const shortName = p.nama_produk.length > 22 ? p.nama_produk.slice(0, 20) + '…' : p.nama_produk;
+
+      return {
+        id: p.id_produk,
+        tabLabel: shortName,
+        name: p.nama_produk,
+        category: p.kategori || 'Koleksi Sanggara',
+        desc: `Kualitas ${escapeHtmlAttr(p.kualitas || 'Grade A')} &bull; Tarif Sewa ${formatRupiah(price)}/hari`,
+        price,
+        dp,
+        statusText: stokSiap > 0
+          ? `${stokSiap} dari ${stokTotal} Unit Bebas &bull; Siap Disewa`
+          : `Semua Unit (${stokTotal}) Sedang Terjadwal`,
+        image: p.foto_url || '/image/logo.png',
+        stepper: {
+          ambil: ambilStr,
+          pakai: pakaiStr,
+          kembali: kembaliStr
+        }
+      };
+    });
+
+    const deckSelector = document.getElementById('heroDeckSelector');
+    if (deckSelector) {
+      deckSelector.innerHTML = heroCostumes.map((c, idx) => `
+        <button type="button" class="btn-deck-switch ${idx === 0 ? 'active' : ''}" data-deck="${idx}" title="${escapeHtmlAttr(c.name)}">${escapeHtmlAttr(c.tabLabel)}</button>
+      `).join('');
+    }
+    renderHeroDeck(0);
+  }
+
+  // C. Bento 2 Real Unit Demo
+  const unitDemoEl = document.getElementById('bentoUnitDemo');
+  const multiUnitProd = catalogProducts.find(p => Array.isArray(p.units) && p.units.length >= 2) || catalogProducts[0];
+  if (unitDemoEl && multiUnitProd && Array.isArray(multiUnitProd.units) && multiUnitProd.units.length > 0) {
+    const sampleUnits = multiUnitProd.units.slice(0, 2);
+    const prodShort = multiUnitProd.nama_produk.length > 20 ? multiUnitProd.nama_produk.slice(0, 18) + '…' : multiUnitProd.nama_produk;
+    unitDemoEl.innerHTML = sampleUnits.map(u => {
+      const isAvail = u.status === 'tersedia';
+      const statusLabel = isAvail ? '● Siap Disewa' : (u.status === 'disewa' ? 'Terjadwal' : 'Perawatan');
+      return `
+        <div class="unit-demo-row ${isAvail ? 'free' : 'busy'}">
+          <span>${escapeHtmlAttr(u.nama_unit)} &bull; ${escapeHtmlAttr(prodShort)}</span>
+          <span class="unit-status-pill">${statusLabel}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // D. Bento 3 DP Calculator Select Options from Database
+  const calcSelect = document.getElementById('bentoCalcSelect');
+  if (calcSelect && catalogProducts.length > 0) {
+    calcSelect.innerHTML = catalogProducts.map((p, idx) => `
+      <option value="${Number(p.harga_sewa || 0)}" ${idx === 0 ? 'selected' : ''}>
+        ${escapeHtmlAttr(p.nama_produk)} (${formatRupiah(p.harga_sewa)})
+      </option>
+    `).join('');
+    updateBentoCalculator();
+  }
+}
+
+function buildLandingCategories(apiCategories, products) {
+  const counts = {};
+  products.forEach(p => {
+    const k = normalizeCategoryKey(p.kategori);
+    counts[k] = (counts[k] || 0) + 1;
+  });
+
+  const merged = [];
+  const seen = new Set();
+
+  (apiCategories || []).forEach(c => {
+    const label = (c.nama_kategori || '').trim();
+    if (!label) return;
+    const key = normalizeCategoryKey(label);
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push({ key, label, count: counts[key] || 0 });
+    }
+  });
+
+  products.forEach(p => {
+    const label = (p.kategori || 'Lainnya').trim();
+    const key = normalizeCategoryKey(label);
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push({ key, label, count: counts[key] || 0 });
+    }
+  });
+
+  return merged;
+}
+
+function renderLandingCatalogTabs() {
+  const tabsWrap = document.getElementById('landingCatalogTabs');
+  if (!tabsWrap) return;
+
+  tabsWrap.innerHTML = [
+    `<button type="button" class="shadcn-tab-trigger ${activeTab === 'all' ? 'active' : ''}" data-tab="all">Semua Koleksi (${catalogProducts.length})</button>`,
+    ...catalogCategories.map(cat => `
+      <button type="button" class="shadcn-tab-trigger ${activeTab === cat.key ? 'active' : ''}" data-tab="${escapeHtmlAttr(cat.key)}">
+        ${escapeHtmlAttr(cat.label)} (${cat.count})
+      </button>
+    `)
+  ].join('');
+}
+
+// 3. Fetch & Initialize Products + Categories from Database API
 async function initCatalogFeed() {
   const grid = document.getElementById('catalogProductsGrid');
   if (!grid) return;
 
+  let apiCategories = [];
+
   try {
-    const res = await fetch('/api/kasir/produk', {
-      headers: { 'Accept': 'application/json' }
-    });
-    if (res.ok) {
-      const json = await res.json();
+    const [prodRes, katRes] = await Promise.allSettled([
+      fetch('/api/kasir/produk', { headers: { 'Accept': 'application/json' } }),
+      fetch('/api/kategori', { headers: { 'Accept': 'application/json' } })
+    ]);
+
+    if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
+      const json = await prodRes.value.json();
       if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
         catalogProducts = json.data;
+      }
+    }
+
+    if (katRes.status === 'fulfilled' && katRes.value.ok) {
+      const kJson = await katRes.value.json();
+      if (kJson.status === 'success' && Array.isArray(kJson.data)) {
+        apiCategories = kJson.data;
       }
     }
   } catch (err) {
@@ -162,17 +316,16 @@ async function initCatalogFeed() {
   // Fallback high-fidelity sample data if API is offline
   if (catalogProducts.length === 0) {
     catalogProducts = [
-      { id_produk: 1, nama_produk: "Busana Tari Jaipong Sutra", kategori: "Busana Tari", harga_sewa: 150000, kualitas: "Grade A", stok_siap: 3, foto_url: "/uploads/produk/prod_1_1795514255.png" },
-      { id_produk: 2, nama_produk: "Kebaya Modern Brokat Emas", kategori: "Kebaya & Wisuda", harga_sewa: 120000, kualitas: "Grade A", stok_siap: 2, foto_url: null },
-      { id_produk: 3, nama_produk: "Baju Tari Jaipong Daun Asih (Atasan)", kategori: "Busana Tari", harga_sewa: 60000, kualitas: "Super", stok_siap: 2, foto_url: null },
-      { id_produk: 4, nama_produk: "Kain Sinjang Jaipong Prada Emas", kategori: "Busana Tari", harga_sewa: 40000, kualitas: "Grade A", stok_siap: 2, foto_url: null },
-      { id_produk: 5, nama_produk: "Gaun Pengantin Sunda Siger Melati", kategori: "Pengantin & Adat", harga_sewa: 350000, kualitas: "Super Premium", stok_siap: 1, foto_url: null },
-      { id_produk: 6, nama_produk: "Aksesoris Siger Sunda & Kembang Goyang", kategori: "Aksesoris & Siger", harga_sewa: 50000, kualitas: "Kuningan Emas", stok_siap: 2, foto_url: null },
-      { id_produk: 7, nama_produk: "Kebaya Kartini Beludru Hitam", kategori: "Kebaya & Wisuda", harga_sewa: 95000, kualitas: "Grade A", stok_siap: 2, foto_url: null },
-      { id_produk: 8, nama_produk: "Paket Kostum Tambahan & Selendang", kategori: "Aksesoris & Siger", harga_sewa: 30000, kualitas: "Standar", stok_siap: 4, foto_url: null }
+      { id_produk: 1, nama_produk: "Busana Tari Jaipong Sutra", kategori: "Busana Tari", harga_sewa: 150000, kualitas: "Grade A", stok_siap: 3, stok_total: 3, foto_url: "/uploads/produk/prod_1_1795514255.png" },
+      { id_produk: 2, nama_produk: "Kebaya Modern Brokat Emas", kategori: "Kebaya & Wisuda", harga_sewa: 120000, kualitas: "Grade A", stok_siap: 2, stok_total: 2, foto_url: null },
+      { id_produk: 5, nama_produk: "Gaun Pengantin Sunda Siger Melati", kategori: "Pengantin & Adat", harga_sewa: 350000, kualitas: "Super Premium", stok_siap: 1, stok_total: 1, foto_url: null },
+      { id_produk: 6, nama_produk: "Aksesoris Siger Sunda & Kembang Goyang", kategori: "Aksesoris & Siger", harga_sewa: 50000, kualitas: "Kuningan Emas", stok_siap: 2, stok_total: 2, foto_url: null }
     ];
   }
 
+  catalogCategories = buildLandingCategories(apiCategories, catalogProducts);
+  hydrateHeroAndBentoFromDB();
+  renderLandingCatalogTabs();
   renderCatalog();
   populateDialogProductSelect();
 }
@@ -186,22 +339,18 @@ function renderCatalog() {
   const searchQuery = (document.getElementById('catalogSearchInput')?.value || '').toLowerCase().trim();
 
   const filtered = catalogProducts.filter(item => {
-    const kat = (item.kategori || '').toLowerCase();
-    const matchTab = (activeTab === 'all') ||
-      (activeTab === 'tari' && kat.includes('tari')) ||
-      (activeTab === 'kebaya' && (kat.includes('kebaya') || kat.includes('wisuda'))) ||
-      (activeTab === 'pengantin' && (kat.includes('pengantin') || kat.includes('adat'))) ||
-      (activeTab === 'aksesoris' && (kat.includes('aksesoris') || kat.includes('siger') || kat.includes('perhiasan')));
+    const katKey = normalizeCategoryKey(item.kategori);
+    const matchTab = (activeTab === 'all') || (katKey === activeTab);
 
     const matchSearch = !searchQuery ||
       item.nama_produk.toLowerCase().includes(searchQuery) ||
-      kat.includes(searchQuery);
+      katKey.includes(searchQuery);
 
     return matchTab && matchSearch;
   });
 
   if (counterEl) {
-    counterEl.textContent = `Menampilkan ${filtered.length} busana siap pakai`;
+    counterEl.textContent = `Menampilkan ${filtered.length} busana`;
   }
 
   if (filtered.length === 0) {
@@ -224,15 +373,15 @@ function renderCatalog() {
       <div class="shadcn-card-product ac-spotlight" data-spotlight="true">
         <div class="product-image-ratio">
           ${item.foto_url
-            ? `<img src="${item.foto_url}" alt="${item.nama_produk}" loading="lazy">`
+            ? `<img src="${item.foto_url}" alt="${escapeHtmlAttr(item.nama_produk)}" loading="lazy">`
             : `<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
           }
           <span class="product-badge-float ${badgeClass}">${badgeText}</span>
         </div>
         <div class="product-content-body">
-          <span class="product-cat-label">${item.kategori || 'Koleksi Sanggara'}</span>
-          <h4 class="product-card-title" title="${item.nama_produk}">${item.nama_produk}</h4>
-          <span class="product-grade-muted">Kualitas: ${item.kualitas || 'Grade A'}</span>
+          <span class="product-cat-label">${escapeHtmlAttr(item.kategori || 'Koleksi Sanggara')}</span>
+          <h4 class="product-card-title" title="${escapeHtmlAttr(item.nama_produk)}">${escapeHtmlAttr(item.nama_produk)}</h4>
+          <span class="product-grade-muted">Kualitas: ${escapeHtmlAttr(item.kualitas || 'Grade A')}</span>
           <div class="product-card-footer">
             <span class="product-price-val">${formatRupiah(item.harga_sewa)}<span style="font-size: 11px; font-weight: 500; color: #71717a;">/hari</span></span>
             <button type="button" class="btn-card-book" onclick="openBookingDialog(${item.id_produk})">
@@ -246,17 +395,19 @@ function renderCatalog() {
   }).join('');
 }
 
-// 5. Tabs & Search Binding
+// 5. Delegated Tabs & Search Binding
 function initTabsAndSearch() {
-  const tabs = document.querySelectorAll('.shadcn-tab-trigger');
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
+  const tabsWrap = document.getElementById('landingCatalogTabs');
+  if (tabsWrap) {
+    tabsWrap.addEventListener('click', (e) => {
+      const tab = e.target.closest('.shadcn-tab-trigger');
+      if (!tab) return;
+      tabsWrap.querySelectorAll('.shadcn-tab-trigger').forEach(t => t.classList.remove('active'));
       tab.classList.add('active');
-      activeTab = tab.getAttribute('data-tab') || 'all';
+      activeTab = (tab.getAttribute('data-tab') || 'all').toLowerCase();
       renderCatalog();
     });
-  });
+  }
 
   const searchInput = document.getElementById('catalogSearchInput');
   if (searchInput) {

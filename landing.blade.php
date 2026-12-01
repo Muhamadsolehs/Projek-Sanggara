@@ -104,26 +104,26 @@
             </a>
           </div>
 
-          <!-- Hero Metrics Glass Strip -->
+          <!-- Hero Metrics Glass Strip (Live from Database) -->
           <div class="hero-metrics-strip ac-spotlight" data-spotlight="true">
             <div class="metric-item">
-              <span class="metric-num">250+</span>
-              <span class="metric-lbl">Busana Siap Pakai</span>
+              <span class="metric-num" id="heroMetricUnitsVal">-</span>
+              <span class="metric-lbl">Unit Busana Siap Pakai</span>
             </div>
             <div class="metric-sep"></div>
             <div class="metric-item">
-              <span class="metric-num">0%</span>
-              <span class="metric-lbl">Bentrok Jadwal</span>
+              <span class="metric-num" id="heroMetricProdukVal">-</span>
+              <span class="metric-lbl">Koleksi Katalog Galeri</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric-item">
+              <span class="metric-num" id="heroMetricKategoriVal">-</span>
+              <span class="metric-lbl">Kategori Busana &amp; Adat</span>
             </div>
             <div class="metric-sep"></div>
             <div class="metric-item">
               <span class="metric-num">100%</span>
-              <span class="metric-lbl">Higienis & Steril Uap</span>
-            </div>
-            <div class="metric-sep"></div>
-            <div class="metric-item">
-              <span class="metric-num">4.9 / 5</span>
-              <span class="metric-lbl">Rating Seniman & MUA</span>
+              <span class="metric-lbl">Higienis &amp; Steril Uap</span>
             </div>
           </div>
         </div>
@@ -147,11 +147,11 @@
                 <span class="topbar-dot dot-emerald"></span>
               </div>
 
-              <!-- Costume Switcher Tabs -->
-              <div class="hero-deck-selector">
-                <button type="button" class="btn-deck-switch active" data-deck="0">Busana Tari Jaipong</button>
-                <button type="button" class="btn-deck-switch" data-deck="1">Kebaya Brokat</button>
-                <button type="button" class="btn-deck-switch" data-deck="2">Pengantin Sunda</button>
+              <!-- Costume Switcher Tabs (Hydrated from Database) -->
+              <div class="hero-deck-selector" id="heroDeckSelector">
+                <button type="button" class="btn-deck-switch active" data-deck="0">Pilihan 1</button>
+                <button type="button" class="btn-deck-switch" data-deck="1">Pilihan 2</button>
+                <button type="button" class="btn-deck-switch" data-deck="2">Pilihan 3</button>
               </div>
 
               <div class="topbar-title-tag">
@@ -354,7 +354,7 @@
           <p class="bento-card-desc">
             Algoritma sistem Sanggara secara presisi memverifikasi ketersediaan unit spesifik per tanggal. Jika Unit 1 terpakai, sistem otomatis menawarkan Unit 2 yang bebas.
           </p>
-          <div class="bento-unit-demo">
+          <div class="bento-unit-demo" id="bentoUnitDemo">
             <div class="unit-demo-row busy">
               <span>Unit #01 • Kebaya Brokat</span>
               <span class="unit-status-pill">Terjadwal</span>
@@ -443,12 +443,8 @@
 
       <!-- Segmented Tabs & Search Bar -->
       <div class="catalog-header-bar">
-        <div class="shadcn-tabs-list">
+        <div class="shadcn-tabs-list" id="landingCatalogTabs">
           <button type="button" class="shadcn-tab-trigger active" data-tab="all">Semua Koleksi</button>
-          <button type="button" class="shadcn-tab-trigger" data-tab="tari">Busana Tari</button>
-          <button type="button" class="shadcn-tab-trigger" data-tab="kebaya">Kebaya &amp; Wisuda</button>
-          <button type="button" class="shadcn-tab-trigger" data-tab="pengantin">Pengantin &amp; Adat</button>
-          <button type="button" class="shadcn-tab-trigger" data-tab="aksesoris">Aksesoris &amp; Siger</button>
         </div>
 
         <div class="catalog-filter-right">
