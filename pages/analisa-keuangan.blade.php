@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/analisa-keuangan.css') }}">
   <script src="{{ asset('js/global.js') }}"></script>
+  <script src="{{ asset('js/api.js') }}"></script>
+  <script src="{{ asset('js/firebase-config.js') }}"></script>
+  <script src="{{ asset('js/notifikasi.js') }}"></script>
 </head>
 <body>
   <div class="app-container">

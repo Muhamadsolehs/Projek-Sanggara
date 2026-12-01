@@ -8,7 +8,10 @@
   <title>Struk Pembayaran - Sanggara Bunda Febri</title>
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/nota.css') }}">
+  <script src="{{ asset('js/global.js') }}"></script>
   <script src="{{ asset('js/api.js') }}"></script>
+  <script src="{{ asset('js/firebase-config.js') }}"></script>
+  <script src="{{ asset('js/notifikasi.js') }}"></script>
 </head>
 <body>
   <!-- Header Bar -->

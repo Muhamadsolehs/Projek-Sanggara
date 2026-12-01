@@ -12,17 +12,27 @@
 </head>
 <body>
   <div class="login-page">
-    <!-- Left Hero Banner -->
-    <div class="login-brand-panel">
+    <!-- Left Hero Banner (Aceternity Spotlight + Meteors + Grid) -->
+    <div class="login-brand-panel" data-spotlight="true">
+      <div class="login-meteors" aria-hidden="true">
+        <span class="login-meteor"></span>
+        <span class="login-meteor"></span>
+        <span class="login-meteor"></span>
+        <span class="login-meteor"></span>
+      </div>
       <div class="brand-content">
-        <h1 class="brand-hero-title">Sanggar Bunda Febri Management System</h1>
-        <p class="brand-hero-subtitle">Galeri SBF | Jln.Veteran gang keramik perum cihideung indah blok A1</p>
+        <div class="login-shimmer-badge">
+          <span style="width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;"></span>
+          <span>SANGGARA SYSTEM &bull; GALERI SBF</span>
+        </div>
+        <h1 class="brand-hero-title">Sanggar Bunda Febri <span>Management System</span></h1>
+        <p class="brand-hero-subtitle">Galeri SBF | Jln. Veteran gang keramik perum Cihideung Indah blok A1, Purwakarta</p>
       </div>
     </div>
 
-    <!-- Right Login Form -->
+    <!-- Right Login Form (CardSpotlight) -->
     <div class="login-form-panel">
-      <div class="login-card">
+      <div class="login-card" data-spotlight="true">
         <div class="login-header">
           <div class="login-logo">sanggara<span>.</span></div>
           <div class="login-subtitle">Masuk ke Dashboard Sistem</div>

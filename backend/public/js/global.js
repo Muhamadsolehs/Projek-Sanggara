@@ -342,11 +342,10 @@ async function handleUserLogout(e) {
 
     SanggaraModal.toast('Anda telah berhasil keluar dari sistem.', 'success');
 
-    // Redirect ke halaman login setelah jeda singkat
+    // Redirect ke route Laravel /logout agar session web & API ikut bersih
     setTimeout(() => {
-      const isPagesDir = window.location.pathname.includes('/pages/');
-      window.location.href = isPagesDir ? 'login.html' : 'pages/login.html';
-    }, 600);
+      window.location.href = '/logout';
+    }, 500);
   } finally {
     isLogoutModalOpen = false;
   }
@@ -373,8 +372,7 @@ document.addEventListener('click', function(e) {
 
 
 /* ==========================================================================
-   AUTO-INJECT APP FOOTER
-   Memastikan setiap halaman memiliki footer dengan jarak proporsional
+   AUTO-INJECT APP FOOTER & ACETERNITY UI GLOBAL INTERACTIONS
    ========================================================================== */
 
 function ensureAppFooter() {
@@ -397,4 +395,87 @@ function ensureAppFooter() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', ensureAppFooter);
+function initGlobalAceternityEffects() {
+  // Delegated cursor spotlight tracking across all cards & bento surfaces
+  document.addEventListener('mousemove', (e) => {
+    const targetCard = e.target.closest('.card, .stat-card, .metric-box, .login-card, [data-spotlight="true"]');
+    if (!targetCard) return;
+    const rect = targetCard.getBoundingClientRect();
+    targetCard.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+    targetCard.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
+  }, { passive: true });
+}
+
+function injectGlobalFloatingDock() {
+  const path = window.location.pathname.toLowerCase();
+  // Skip on receipt print page, login, or if page already defines its own dock
+  if (path.includes('/nota') && !path.includes('data-nota')) return;
+  if (path.includes('/login')) return;
+  if (document.querySelector('.ac-floating-dock')) return;
+
+  const contentBody = document.querySelector('.app-main .content-body');
+  if (!contentBody) return;
+
+  const dockItems = [
+    {
+      href: '/dashboard',
+      label: 'Dashboard',
+      match: '/dashboard',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>'
+    },
+    {
+      href: '/kasir',
+      label: 'Kasir POS',
+      match: '/kasir',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>'
+    },
+    {
+      href: '/booking-kalender',
+      label: 'Kalender Sewa',
+      match: '/booking',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>'
+    },
+    {
+      href: '/data-nota',
+      label: 'Data Nota',
+      match: '/data-nota',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>'
+    },
+    {
+      href: '/kelola-unit',
+      label: 'Kelola Unit',
+      match: '/kelola-unit',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>'
+    },
+    {
+      href: '/laporan-pemasukan',
+      label: 'Laporan Kas',
+      match: '/laporan-',
+      svg: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>'
+    }
+  ];
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ac-floating-dock-wrap';
+  wrap.innerHTML = `
+    <nav class="ac-floating-dock" aria-label="Akses Cepat Sanggara">
+      <span class="ac-dock-label">Aksi Cepat</span>
+      ${dockItems.map(it => {
+        const isActive = path.includes(it.match);
+        return `
+          <a href="${it.href}" class="ac-dock-item ${isActive ? 'active' : ''}" title="${it.label}">
+            <span class="ac-dock-tooltip">${it.label}</span>
+            ${it.svg}
+          </a>
+        `;
+      }).join('')}
+    </nav>
+  `;
+  contentBody.appendChild(wrap);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  ensureAppFooter();
+  initGlobalAceternityEffects();
+  injectGlobalFloatingDock();
+});

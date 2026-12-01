@@ -156,7 +156,10 @@ const FirebaseNotificationManager = {
    */
   async simpanTokenKeServer(token) {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/notifikasi/save-token', {
+      const apiUrl = (typeof SanggaraAPI !== 'undefined' && SanggaraAPI.baseUrl)
+        ? `${SanggaraAPI.baseUrl}/notifikasi/save-token`
+        : (window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/notifikasi/save-token' : `${window.location.origin}/api/notifikasi/save-token`);
+      const res = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

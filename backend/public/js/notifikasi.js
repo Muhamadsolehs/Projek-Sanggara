@@ -268,6 +268,9 @@
         .btn-notif-action:hover {
           background: #ecfdf5;
         }
+        @media print {
+          .notif-popover-panel { display: none !important; }
+        }
       `;
       document.head.appendChild(style);
     },
@@ -368,7 +371,10 @@
 
     async loadJadwalNotifikasi(silent = false) {
       try {
-        const res = await fetch('http://127.0.0.1:8000/api/notifikasi/jadwal', {
+        const apiUrl = (typeof SanggaraAPI !== 'undefined' && SanggaraAPI.baseUrl)
+          ? `${SanggaraAPI.baseUrl}/notifikasi/jadwal`
+          : (window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/notifikasi/jadwal' : `${window.location.origin}/api/notifikasi/jadwal`);
+        const res = await fetch(apiUrl, {
           headers: { 'Accept': 'application/json' }
         });
         if (!res.ok) throw new Error('Gagal memuat jadwal notifikasi');

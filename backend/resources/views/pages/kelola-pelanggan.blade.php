@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="{{ asset('css/kelola-pelanggan.css') }}">
   <script src="{{ asset('js/global.js') }}"></script>
   <script src="{{ asset('js/api.js') }}"></script>
+  <script src="{{ asset('js/firebase-config.js') }}"></script>
+  <script src="{{ asset('js/notifikasi.js') }}"></script>
 </head>
 <body>
   <div class="app-container">

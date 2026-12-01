@@ -1,20 +1,21 @@
 /* ==========================================================================
-   PAGE: LOGIN (Halaman Masuk ke Dashboard)
-   File: css/login.css
+   PAGE: LOGIN — ACETERNITY UI EDITION
+   Features: Obsidian Emerald Spotlight Panel, Grid Backdrop, Meteors,
+             CardSpotlight Login Form, Shimmer Pill & Glow Submit
    ========================================================================== */
 
 .login-page {
   display: flex;
   min-height: 100vh;
   width: 100vw;
-  background-color: var(--color-white);
+  background-color: #ffffff;
   overflow-x: hidden;
 }
 
-/* Left Brand Panel */
+/* Left Brand Panel — Aceternity Spotlight & Meteors */
 .login-brand-panel {
   flex: 1.1;
-  background: linear-gradient(135deg, #00d28d 0%, #00b87c 50%, #009e69 100%);
+  background: linear-gradient(145deg, #09090b 0%, #0f172a 50%, #064e3b 100%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -22,30 +23,82 @@
   color: var(--color-white);
   position: relative;
   overflow: hidden;
+  --spot-x: 45%;
+  --spot-y: 45%;
 }
 
+/* Grid Backdrop inside Brand Panel */
 .login-brand-panel::before {
   content: '';
   position: absolute;
-  top: -20%;
-  left: -20%;
-  width: 70%;
-  height: 70%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
-  border-radius: 50%;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse 80% 70% at 40% 50%, #000 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 40% 50%, #000 55%, transparent 100%);
   pointer-events: none;
+  z-index: 0;
 }
 
+/* Interactive Radial Spotlight */
 .login-brand-panel::after {
   content: '';
   position: absolute;
-  bottom: -30%;
-  right: -20%;
-  width: 80%;
-  height: 80%;
-  background: radial-gradient(circle, rgba(0, 0, 0, 0.08) 0%, transparent 60%);
-  border-radius: 50%;
+  inset: 0;
+  background: radial-gradient(
+    460px circle at var(--spot-x) var(--spot-y),
+    rgba(16, 185, 129, 0.24),
+    rgba(56, 189, 248, 0.08) 45%,
+    transparent 75%
+  );
   pointer-events: none;
+  z-index: 1;
+}
+
+/* Meteors inside Brand Panel */
+.login-meteors {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.login-meteor {
+  position: absolute;
+  top: -20px;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: #6ee7b7;
+  box-shadow: 0 0 10px 1px rgba(110, 231, 183, 0.7);
+  transform: rotate(215deg);
+  animation: loginMeteorFall linear infinite;
+  opacity: 0;
+}
+
+.login-meteor::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 75px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(110, 231, 183, 0.85), transparent);
+}
+
+.login-meteor:nth-child(1) { left: 22%; animation-duration: 4.1s; animation-delay: 0.3s; }
+.login-meteor:nth-child(2) { left: 48%; animation-duration: 4.8s; animation-delay: 1.5s; }
+.login-meteor:nth-child(3) { left: 72%; animation-duration: 3.6s; animation-delay: 0.9s; }
+.login-meteor:nth-child(4) { left: 86%; animation-duration: 5.2s; animation-delay: 2.4s; }
+
+@keyframes loginMeteorFall {
+  0% { transform: rotate(215deg) translateX(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 0.75; }
+  100% { transform: rotate(215deg) translateX(-380px); opacity: 0; }
 }
 
 .brand-content {
@@ -54,23 +107,50 @@
   max-width: 540px;
 }
 
+.login-shimmer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #a7f3d0;
+  margin-bottom: 22px;
+  background: linear-gradient(110deg, rgba(16, 185, 129, 0.16) 35%, rgba(52, 211, 153, 0.35) 50%, rgba(16, 185, 129, 0.16) 65%);
+  background-size: 200% 100%;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  animation: loginShimmer 3.5s linear infinite;
+}
+
+@keyframes loginShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 .brand-hero-title {
   font-size: 42px;
   font-weight: 800;
-  line-height: 1.18;
-  letter-spacing: -0.8px;
+  line-height: 1.16;
+  letter-spacing: -0.04em;
   color: #ffffff;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
+}
+
+.brand-hero-title span {
+  background: linear-gradient(90deg, #34d399, #6ee7b7, #38bdf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .brand-hero-subtitle {
   font-size: 14.5px;
   font-weight: 400;
-  color: rgba(255, 255, 255, 0.9);
-  line-height: 1.6;
+  color: rgba(226, 232, 240, 0.8);
+  line-height: 1.65;
 }
 
-/* Right Form Panel */
+/* Right Form Panel — Dot Grid Canvas */
 .login-form-panel {
   flex: 0.9;
   display: flex;
@@ -78,35 +158,55 @@
   justify-content: center;
   align-items: center;
   padding: 40px;
-  background-color: #fafbfc;
+  background-color: #f8fafc;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 .login-card {
   width: 100%;
   max-width: 420px;
-  background: var(--color-white);
-  border-radius: var(--radius-xl);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-radius: 20px;
   padding: 40px 36px 32px;
-  box-shadow: 0 10px 35px -5px rgba(0, 0, 0, 0.06), 0 0 1px 1px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(16, 185, 129, 0.06);
+  --spot-x: 50%;
+  --spot-y: 50%;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.login-card:hover {
+  border-color: rgba(16, 185, 129, 0.35);
+  background-image: radial-gradient(
+    320px circle at var(--spot-x) var(--spot-y),
+    rgba(16, 185, 129, 0.06),
+    transparent 70%
+  );
 }
 
 .login-header {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 30px;
 }
 
 .login-logo {
   font-size: 32px;
   font-weight: 800;
-  color: var(--color-primary);
-  letter-spacing: -0.5px;
-  margin-bottom: 8px;
+  color: #09090b;
+  letter-spacing: -0.04em;
+  margin-bottom: 6px;
+}
+
+.login-logo span {
+  color: #10b981;
 }
 
 .login-subtitle {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text-main);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
 }
 
 .login-form {
@@ -137,7 +237,7 @@
   width: 100%;
   padding: 11px 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   font-size: 13.5px;
   color: var(--color-text-main);
   background-color: var(--color-white);
@@ -150,8 +250,8 @@
 
 .form-input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.15);
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
 .toggle-password-btn {
@@ -173,14 +273,14 @@
 .forgot-password-link {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary);
+  color: #059669;
   align-self: flex-start;
   margin-top: -6px;
   transition: color var(--transition-fast);
 }
 
 .forgot-password-link:hover {
-  color: var(--color-primary-dark);
+  color: #047857;
   text-decoration: underline;
 }
 
@@ -189,21 +289,22 @@
   padding: 12px;
   font-size: 14px;
   font-weight: 700;
-  background-color: var(--color-primary);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   color: var(--color-white);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-primary);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px -4px rgba(16, 185, 129, 0.45);
   margin-top: 6px;
-  transition: all var(--transition-fast);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-login:hover {
-  background-color: var(--color-primary-dark);
   transform: translateY(-1px);
+  box-shadow: 0 10px 24px -4px rgba(16, 185, 129, 0.55);
+  filter: brightness(1.04);
 }
 
 .login-footer {
-  margin-top: 36px;
+  margin-top: 32px;
   text-align: center;
   font-size: 11.5px;
   color: var(--color-text-muted);
