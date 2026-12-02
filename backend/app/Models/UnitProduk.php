@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class UnitProduk extends Model
 {
@@ -21,6 +22,13 @@ class UnitProduk extends Model
         'kondisi',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        $flush = fn () => Cache::forget('sanggara_catalog_default_v1');
+        static::saved($flush);
+        static::deleted($flush);
+    }
 
     public function produk()
     {

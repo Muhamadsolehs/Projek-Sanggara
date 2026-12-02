@@ -14,20 +14,37 @@
     activeTab: 'all',
     popoverOpen: false,
 
+    lastLoadedAt: 0,
+
     async init() {
       this.injectStyles();
       this.setupHeaderBell();
       await this.loadJadwalNotifikasi();
+      this.lastLoadedAt = Date.now();
 
-      // Inisialisasi Firebase Notification Manager jika ada
+      // Inisialisasi Firebase Notification Manager saat idle agar tidak memblokir render awal
       if (window.SanggaraFirebase) {
-        window.SanggaraFirebase.init();
+        const initFirebase = () => window.SanggaraFirebase.init();
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(initFirebase, { timeout: 2500 });
+        } else {
+          setTimeout(initFirebase, 1500);
+        }
       }
 
-      // Polling berkala setiap 60 detik untuk pembaruan realtime
+      // Polling berkala setiap 60 detik hanya ketika tab sedang aktif
       setInterval(() => {
+        if (document.hidden) return;
+        this.lastLoadedAt = Date.now();
         this.loadJadwalNotifikasi(true);
       }, 60000);
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - this.lastLoadedAt >= 60000) {
+          this.lastLoadedAt = Date.now();
+          this.loadJadwalNotifikasi(true);
+        }
+      });
     },
 
     injectStyles() {
@@ -57,12 +74,7 @@
           align-items: center;
           justify-content: center;
           border: 2px solid #ffffff;
-          box-shadow: 0 2px 4px rgba(239, 68, 68, 0.4);
-          animation: notifPulse 2s infinite;
-        }
-        @keyframes notifPulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.1); }
+          box-shadow: 0 2px 4px rgba(239, 68, 68, 0.35);
         }
 
         /* Popover Container */

@@ -8,9 +8,9 @@
   <title>Tambah Pelanggan - Sanggara Management System</title>
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/tambah-pelanggan.css') }}">
-  <script src="{{ asset('js/global.js') }}"></script>
-  <script src="{{ asset('js/api.js') }}"></script>
-  <script src="{{ asset('js/wa-verif.js') }}"></script>
+  <script src="{{ asset('js/global.js') }}" defer></script>
+  <script src="{{ asset('js/api.js') }}" defer></script>
+  <script src="{{ asset('js/wa-verif.js') }}" defer></script>
 </head>
 <body>
   <div class="modal-page-layout">

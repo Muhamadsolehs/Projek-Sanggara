@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Produk extends Model
 {
@@ -67,6 +68,10 @@ class Produk extends Model
                 }
             }
         });
+
+        $flush = fn () => Cache::forget('sanggara_catalog_default_v1');
+        static::saved($flush);
+        static::deleted($flush);
     }
 
     public function kategori()

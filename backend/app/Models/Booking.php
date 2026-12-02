@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Booking extends Model
 {
@@ -11,6 +12,13 @@ class Booking extends Model
 
     protected $table = 'booking';
     protected $primaryKey = 'id_booking';
+
+    protected static function booted(): void
+    {
+        $flush = fn () => Cache::forget('sanggara_catalog_default_v1');
+        static::saved($flush);
+        static::deleted($flush);
+    }
 
     protected $fillable = [
         'no_nota',

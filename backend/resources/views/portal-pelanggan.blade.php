@@ -6,9 +6,12 @@
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Portal Pelanggan - Sanggara Galeri SBF</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/portal-pelanggan.css') }}">
-  <script src="{{ asset('js/global.js') }}"></script>
+  <script src="{{ asset('js/global.js') }}" defer></script>
 </head>
 <body class="portal-body">
   <div class="portal-sidebar-backdrop" id="portalSidebarBackdrop" onclick="closeMobilePortalSidebar()"></div>
@@ -360,6 +363,6 @@
     window.PORTAL_SELECTED_PRODUCT = @json($selectedProductId ?? null);
     window.PORTAL_LOGIN_URL = @json(url('/login'));
   </script>
-  <script src="{{ asset('js/portal-pelanggan.js') }}"></script>
+  <script src="{{ asset('js/portal-pelanggan.js') }}" defer></script>
 </body>
 </html>

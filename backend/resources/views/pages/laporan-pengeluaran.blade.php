@@ -8,10 +8,10 @@
   <title>Data Pengeluaran - Sanggara Management System</title>
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/laporan-pengeluaran.css') }}">
-  <script src="{{ asset('js/global.js') }}"></script>
-  <script src="{{ asset('js/api.js') }}"></script>
-  <script src="{{ asset('js/firebase-config.js') }}"></script>
-  <script src="{{ asset('js/notifikasi.js') }}"></script>
+  <script src="{{ asset('js/global.js') }}" defer></script>
+  <script src="{{ asset('js/api.js') }}" defer></script>
+  <script src="{{ asset('js/firebase-config.js') }}" defer></script>
+  <script src="{{ asset('js/notifikasi.js') }}" defer></script>
 </head>
 <body>
   <div class="app-container">

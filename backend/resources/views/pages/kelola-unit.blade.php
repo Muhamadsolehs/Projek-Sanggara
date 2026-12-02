@@ -8,10 +8,10 @@
   <title>Kelola Unit Barang - Sanggara Management System</title>
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/kelola-kategori.css') }}">
-  <script src="{{ asset('js/global.js') }}"></script>
-  <script src="{{ asset('js/api.js') }}"></script>
-  <script src="{{ asset('js/firebase-config.js') }}"></script>
-  <script src="{{ asset('js/notifikasi.js') }}"></script>
+  <script src="{{ asset('js/global.js') }}" defer></script>
+  <script src="{{ asset('js/api.js') }}" defer></script>
+  <script src="{{ asset('js/firebase-config.js') }}" defer></script>
+  <script src="{{ asset('js/notifikasi.js') }}" defer></script>
   <style>
     .stat-cards-grid {
       display: grid;

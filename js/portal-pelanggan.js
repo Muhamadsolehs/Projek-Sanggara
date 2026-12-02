@@ -929,7 +929,7 @@ function renderPortalCatalog() {
     return `
       <div class="portal-catalog-card">
         <div class="portal-catalog-thumb">
-          <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(p.nama_produk)}" loading="lazy">
+          <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(p.nama_produk)}" loading="lazy" decoding="async">
         </div>
         <div class="portal-catalog-body">
           <div class="portal-catalog-meta">
