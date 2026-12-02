@@ -23,7 +23,7 @@
     <div class="shadcn-container">
       <div class="sbf-nav-inner">
         <a href="#home" class="sbf-brand">
-          <span class="sbf-brand-dot" aria-hidden="true">S</span>
+          <img src="{{ asset('image/logo.png') }}" alt="Sanggara Logo" class="sbf-brand-logo-img" decoding="async">
           <span class="sbf-brand-text">sanggara<span>.</span></span>
           <span class="sbf-brand-tag">Galeri SBF</span>
         </a>
@@ -449,7 +449,7 @@
       <div class="sbf-footer-grid">
         <div class="sbf-footer-brand">
           <a href="#home" class="sbf-brand" style="margin-bottom: 10px;">
-            <span class="sbf-brand-dot" aria-hidden="true">S</span>
+            <img src="{{ asset('image/logo.png') }}" alt="Logo Sanggara" class="sbf-brand-logo-img" loading="lazy" decoding="async">
             <span class="sbf-brand-text">sanggara<span>.</span></span>
           </a>
           <p>Jln. Veteran gang keramik perum Cihideung Indah blok A1, Purwakarta, Jawa Barat.</p>
