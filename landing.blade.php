@@ -72,10 +72,6 @@
         </div>
 
         <div class="sbf-hero-content">
-          <a href="#keunggulan" class="sbf-hero-pill ac-shimmer-pill">
-            <span class="sbf-live-dot" aria-hidden="true"></span>
-            <span>Galeri Sanggar Bunda Febri (SBF) &bull; Purwakarta</span>
-          </a>
           <h1 class="sbf-hero-title">
             Sewa Busana Adat &amp; Kebaya<br>
             <span class="ac-text-highlight">Anggun di Setiap Momen</span>
