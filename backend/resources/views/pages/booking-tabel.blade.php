@@ -808,7 +808,7 @@
         } else {
           rawBookingList = [];
           tbody.innerHTML = '';
-          if (emptyState) emptyState.style.display = 'block';
+          if (emptyState) emptyState.style.display = 'flex';
           if (countInfo) countInfo.innerHTML = `Total Booking: <strong>0</strong>`;
         }
       } catch (err) {

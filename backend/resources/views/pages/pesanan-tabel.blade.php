@@ -305,7 +305,7 @@
         } else {
           rawPesananList = [];
           tbody.innerHTML = '';
-          if (emptyState) emptyState.style.display = 'block';
+          if (emptyState) emptyState.style.display = 'flex';
           if (countInfo) countInfo.innerHTML = `Total Pesanan: <strong>0</strong>`;
         }
       } catch (err) {

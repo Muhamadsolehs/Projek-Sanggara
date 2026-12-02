@@ -399,7 +399,7 @@
           }).join('');
         } else {
           tbody.innerHTML = '';
-          if (emptyState) emptyState.style.display = 'block';
+          if (emptyState) emptyState.style.display = 'flex';
         }
       } catch (e) {
         console.error('Gagal memuat produk:', e);

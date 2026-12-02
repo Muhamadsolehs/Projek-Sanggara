@@ -195,7 +195,7 @@
           renderKategoriTable(allCategories);
         } else {
           tbody.innerHTML = '';
-          if (emptyState) emptyState.style.display = 'block';
+          if (emptyState) emptyState.style.display = 'flex';
         }
       } catch (e) {
         console.error('Gagal memuat kategori:', e);
@@ -210,7 +210,7 @@
 
       if (!list || list.length === 0) {
         tbody.innerHTML = '';
-        if (emptyState) emptyState.style.display = 'block';
+        if (emptyState) emptyState.style.display = 'flex';
         return;
       }
 

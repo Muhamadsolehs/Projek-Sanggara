@@ -802,6 +802,7 @@ html.sidebar-closed .header-brand-logo {
    Empty State Component
    -------------------------------------------------------------------------- */
 .empty-state {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -814,7 +815,7 @@ html.sidebar-closed .header-brand-logo {
   width: 90px;
   height: 90px;
   position: relative;
-  margin-bottom: 16px;
+  margin: 0 auto 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -829,13 +830,16 @@ html.sidebar-closed .header-brand-logo {
   font-size: 15px;
   font-weight: 700;
   color: var(--color-text-main);
-  margin-bottom: 6px;
+  margin: 0 auto 6px;
+  text-align: center;
 }
 
 .empty-state-desc {
   font-size: 12.5px;
   color: var(--color-text-muted);
   max-width: 360px;
+  margin: 0 auto;
+  text-align: center;
 }
 
 /* --------------------------------------------------------------------------
