@@ -13,6 +13,7 @@ class Pelanggan extends Model
     protected $primaryKey = 'id_pelanggan';
 
     protected $fillable = [
+        'id_user',
         'kode_pelanggan',
         'nama_pelanggan',
         'no_telepon',
@@ -50,6 +51,11 @@ class Pelanggan extends Model
             return '62' . $digits;
         }
         return $digits;
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'id_user', 'id_user');
     }
 
     public function kecamatan()

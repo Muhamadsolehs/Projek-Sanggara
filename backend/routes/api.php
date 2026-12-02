@@ -110,6 +110,8 @@ Route::post('/public/customer/request-otp', [PublicBookingController::class, 're
 Route::post('/public/customer/verify-otp', [PublicBookingController::class, 'verifyOtp']);
 Route::get('/public/customer/status', [PublicBookingController::class, 'customerStatus']);
 Route::post('/public/customer/notif-preference', [PublicBookingController::class, 'updateCustomerNotifPreference']);
+Route::post('/public/customer/session-sync', [PublicBookingController::class, 'syncCustomerSession']);
+Route::post('/public/customer/logout', [PublicBookingController::class, 'logoutCustomer']);
 Route::post('/public/booking', [PublicBookingController::class, 'storeOnlineBooking']);
 
 // Meta WhatsApp Cloud API Webhook

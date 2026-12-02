@@ -32,6 +32,8 @@ class PublicBookingController extends Controller
             'mode' => 'nullable|string|in:register,login',
             'no_wa' => 'required|string|min:9|max:25',
             'nama_pelanggan' => 'nullable|string|max:100',
+            'password' => 'nullable|string|min:6|max:100',
+            'require_password' => 'nullable|boolean',
             'nama_kecamatan' => 'nullable|string|max:60',
             'kelurahan_desa' => 'nullable|string|max:60',
             'alamat_lengkap' => 'nullable|string|max:500',
@@ -63,6 +65,28 @@ class PublicBookingController extends Controller
             ], 422);
         }
 
+        $rawPassword = (string)($validated['password'] ?? '');
+        if ($mode === 'register' && $request->boolean('require_password') && strlen($rawPassword) < 6) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Kata sandi akun wajib diisi minimal 6 karakter.',
+            ], 422);
+        }
+
+        $namaInput = trim((string)($validated['nama_pelanggan'] ?? ''));
+        if ($mode === 'register' && $namaInput !== '') {
+            $conflictUser = User::whereRaw('LOWER(nama_lengkap) = ?', [mb_strtolower($namaInput)])->first();
+            if ($conflictUser && (!$existingCustomer || (int)$existingCustomer->id_user !== (int)$conflictUser->id_user)) {
+                $conflictWa = Pelanggan::normalizeWaNumber($conflictUser->no_telepon);
+                if ($conflictWa !== $noWa) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Nama lengkap ini sudah dipakai oleh akun lain. Tambahkan nama belakang agar unik saat login.',
+                    ], 422);
+                }
+            }
+        }
+
         // Batasi pengiriman ulang OTP terlalu cepat (cooldown 20 detik)
         $recent = WaVerification::where('no_wa', $noWa)
             ->whereNull('verified_at')
@@ -86,6 +110,7 @@ class PublicBookingController extends Controller
             'kode_otp_hash' => Hash::make($otp),
             'mode' => $mode,
             'nama_pelanggan' => $nama,
+            'password_hash' => $rawPassword !== '' ? Hash::make($rawPassword) : null,
             'nama_kecamatan' => trim((string)($validated['nama_kecamatan'] ?? '')) ?: ($existingCustomer->nama_kecamatan ?? null),
             'kelurahan_desa' => trim((string)($validated['kelurahan_desa'] ?? '')) ?: ($existingCustomer->kelurahan_desa ?? null),
             'alamat_lengkap' => trim((string)($validated['alamat_lengkap'] ?? '')) ?: ($existingCustomer->alamat_lengkap ?? null),
@@ -238,12 +263,60 @@ class PublicBookingController extends Controller
             ]);
         }
 
-        $token = $this->issueCustomerToken($pelanggan);
+        // Hubungkan atau buat akun login pada tabel users dengan role 'pelanggan'
+        $accountUser = null;
+        if (!empty($verif->password_hash) || !empty($pelanggan->id_user)) {
+            $accountUser = $pelanggan->id_user ? User::find($pelanggan->id_user) : null;
+            $syntheticEmail = "pelanggan.{$noWa}@sanggara.local";
+
+            if (!$accountUser) {
+                $accountUser = User::where('email', $syntheticEmail)->first();
+            }
+
+            if ($accountUser) {
+                $accountUser->nama_lengkap = $pelanggan->nama_pelanggan;
+                $accountUser->no_telepon = $pelanggan->no_telepon;
+                if (!empty($verif->password_hash)) {
+                    $accountUser->password = $verif->password_hash;
+                }
+                if ($accountUser->role !== 'admin' && $accountUser->role !== 'kasir' && $accountUser->role !== 'pemilik') {
+                    $accountUser->role = 'pelanggan';
+                }
+                $accountUser->status = 'aktif';
+                $accountUser->save();
+            } elseif (!empty($verif->password_hash)) {
+                $accountUser = User::create([
+                    'nama_lengkap' => $pelanggan->nama_pelanggan,
+                    'email' => $syntheticEmail,
+                    'password' => $verif->password_hash,
+                    'role' => 'pelanggan',
+                    'no_telepon' => $pelanggan->no_telepon,
+                    'status' => 'aktif',
+                ]);
+            }
+
+            if ($accountUser && (int)$pelanggan->id_user !== (int)$accountUser->id_user) {
+                $pelanggan->id_user = $accountUser->id_user;
+                $pelanggan->save();
+            }
+        }
+
+        $requiresLogin = !empty($verif->password_hash) && !$request->boolean('auto_login');
+        $token = $requiresLogin ? null : $this->issueCustomerToken($pelanggan);
+
+        if (!$requiresLogin && $request->hasSession()) {
+            $request->session()->put('customer_id', $pelanggan->id_pelanggan);
+            $request->session()->put('customer_token', $token);
+        }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Nomor WhatsApp berhasil diverifikasi! Sekarang Anda dapat melakukan booking online.',
+            'message' => $requiresLogin
+                ? 'Akun pelanggan & nomor WhatsApp berhasil diverifikasi! Silakan login menggunakan Nama Lengkap dan kata sandi Anda.'
+                : 'Nomor WhatsApp berhasil diverifikasi! Sekarang Anda dapat melakukan booking online.',
             'data' => [
+                'requires_login' => $requiresLogin,
+                'login_username' => $accountUser ? $accountUser->nama_lengkap : $pelanggan->nama_pelanggan,
                 'customer_token' => $token,
                 'customer' => $this->formatCustomerPayload($pelanggan),
             ],
@@ -527,6 +600,53 @@ class PublicBookingController extends Controller
     }
 
     /**
+     * Sinkronisasi token customer ke session Laravel (setelah verifikasi di landing page).
+     */
+    public function syncCustomerSession(Request $request)
+    {
+        $pelanggan = $this->resolveVerifiedCustomer($request);
+        if (!$pelanggan) {
+            return response()->json([
+                'status' => 'unverified',
+                'message' => 'Token pelanggan tidak valid atau sudah kedaluwarsa.',
+            ], 401);
+        }
+
+        $token = $request->bearerToken()
+            ?: $request->header('X-Customer-Token')
+            ?: $request->input('customer_token');
+
+        if ($request->hasSession()) {
+            $request->session()->put('customer_id', $pelanggan->id_pelanggan);
+            if ($token) {
+                $request->session()->put('customer_token', $token);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'customer' => $this->formatCustomerPayload($pelanggan),
+            ],
+        ]);
+    }
+
+    /**
+     * Logout sesi login customer.
+     */
+    public function logoutCustomer(Request $request)
+    {
+        if ($request->hasSession()) {
+            $request->session()->forget(['customer_id', 'customer_token']);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Anda telah keluar dari Portal Pelanggan.',
+        ]);
+    }
+
+    /**
      * Langkah 3: Simpan Booking Online ke database (HANYA untuk pelanggan yang WA-nya sudah terverifikasi).
      */
     public function storeOnlineBooking(Request $request)
@@ -801,12 +921,46 @@ class PublicBookingController extends Controller
         return $payload . '.' . $sig;
     }
 
+    public static function issueTokenForCustomer(Pelanggan $pelanggan): string
+    {
+        return app(self::class)->issueCustomerToken($pelanggan);
+    }
+
+    public static function resolveSessionCustomer(Request $request): ?Pelanggan
+    {
+        if (auth()->check() && auth()->user()?->role === 'pelanggan') {
+            $byUser = Pelanggan::where('id_user', auth()->id())->first();
+            if ($byUser) {
+                return $byUser;
+            }
+        }
+        if (!$request->hasSession()) {
+            return null;
+        }
+        $self = app(self::class);
+        return $self->validateCustomerToken($request->session()->get('customer_token'));
+    }
+
     private function resolveVerifiedCustomer(Request $request): ?Pelanggan
     {
         $token = $request->bearerToken()
             ?: $request->header('X-Customer-Token')
-            ?: $request->input('customer_token');
+            ?: $request->input('customer_token')
+            ?: ($request->hasSession() ? $request->session()->get('customer_token') : null);
 
+        if ($token) {
+            return $this->validateCustomerToken($token);
+        }
+
+        if (auth()->check() && auth()->user()?->role === 'pelanggan') {
+            return Pelanggan::where('id_user', auth()->id())->first();
+        }
+
+        return null;
+    }
+
+    private function validateCustomerToken(?string $token): ?Pelanggan
+    {
         if (!$token || !str_contains($token, '.')) {
             return null;
         }

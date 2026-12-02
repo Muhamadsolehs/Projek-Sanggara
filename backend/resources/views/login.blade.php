@@ -35,8 +35,15 @@
       <div class="login-card" data-spotlight="true">
         <div class="login-header">
           <div class="login-logo">sanggara<span>.</span></div>
-          <div class="login-subtitle">Masuk ke Dashboard Sistem</div>
+          <div class="login-subtitle">Masuk Akun Pelanggan, Kasir &amp; Admin</div>
         </div>
+
+        @if(session('success') || request('registered'))
+          <div style="background: #ecfdf5; border: 1px solid #34d399; color: #065f46; padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 18px; display: flex; align-items: flex-start; gap: 8px; line-height: 1.45;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span>{{ session('success') ?? 'Pendaftaran & verifikasi WhatsApp berhasil! Silakan login dengan Nama Lengkap (Username) dan kata sandi Anda.' }}</span>
+          </div>
+        @endif
 
         @if(session('error'))
           <div style="background: #fef2f2; border: 1px solid #f87171; color: #b91c1c; padding: 12px 14px; border-radius: 8px; font-size: 13.5px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
@@ -47,15 +54,17 @@
 
         <form class="login-form" action="{{ url('/login') }}" method="POST">
           @csrf
+          <input type="hidden" name="intended_product" value="{{ old('intended_product', request('produk', '')) }}">
+
           <div class="form-group">
-            <label class="form-label" for="email">Email</label>
-            <input type="email" id="email" name="email" class="form-input" value="{{ old('email', 'muhamadsolehs871@gmail.com') }}" placeholder="masukkan email anda" required autofocus>
+            <label class="form-label" for="loginInput">Username (Nama Lengkap) / Email</label>
+            <input type="text" id="loginInput" name="login" class="form-input" value="{{ old('login', request('username', '')) }}" placeholder="Nama lengkap pelanggan atau email admin/kasir" required autofocus>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="password">Kata Sandi</label>
             <div class="input-with-icon">
-              <input type="password" id="password" name="password" class="form-input" value="Sandi123!" placeholder="masukkan kata sandi" required>
+              <input type="password" id="password" name="password" class="form-input" placeholder="Masukkan kata sandi" required>
               <button type="button" class="toggle-password-btn" id="togglePasswordBtn" aria-label="Toggle password visibility">
                 <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -65,7 +74,10 @@
             </div>
           </div>
 
-          <a href="#" class="forgot-password-link">Lupa kata sandi?</a>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <a href="{{ url('/?daftar=1') }}" style="font-size: 12.5px; font-weight: 600; color: #059669; text-decoration: none;">Daftar Akun Pelanggan Baru</a>
+            <a href="{{ url('/') }}" class="forgot-password-link" style="margin: 0;">&larr; Kembali ke Home</a>
+          </div>
 
           <button type="submit" class="btn btn-login">Masuk ke Sistem</button>
         </form>

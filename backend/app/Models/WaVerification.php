@@ -13,6 +13,7 @@ class WaVerification extends Model
         'kode_otp_hash',
         'mode',
         'nama_pelanggan',
+        'password_hash',
         'nama_kecamatan',
         'kelurahan_desa',
         'alamat_lengkap',

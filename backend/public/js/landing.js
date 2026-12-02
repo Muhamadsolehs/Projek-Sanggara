@@ -45,6 +45,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initBentoCalculator();
   initCatalogFeed();
   initAceternityLandingEffects();
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('daftar') === '1') {
+    const prodParam = urlParams.get('produk');
+    openBookingDialog(prodParam ? Number(prodParam) : null);
+  }
 });
 
 // Format Currency
@@ -484,6 +490,7 @@ let waAuthMode = 'register';
 let pendingWaPhone = '';
 let pendingWaPayload = null;
 let regDistrictsLoaded = false;
+let selectedDialogProductId = null;
 
 const LS_CUST_TOKEN = 'sanggara_customer_token';
 const LS_CUST_PROFILE = 'sanggara_customer_profile';
@@ -562,11 +569,13 @@ function switchWaAuthMode(mode) {
 
   const showRegFields = waAuthMode === 'register';
   const nameGroup = document.getElementById('regNameGroup');
+  const pwdGroup = document.getElementById('regPasswordGroup');
   const regionGroup = document.getElementById('regRegionGroup');
   const addrGroup = document.getElementById('regAddressGroup');
   const nameInput = document.getElementById('regCustName');
 
   if (nameGroup) nameGroup.style.display = showRegFields ? 'block' : 'none';
+  if (pwdGroup) pwdGroup.style.display = showRegFields ? 'grid' : 'none';
   if (regionGroup) regionGroup.style.display = showRegFields ? 'grid' : 'none';
   if (addrGroup) addrGroup.style.display = showRegFields ? 'block' : 'none';
   if (nameInput) nameInput.required = showRegFields;
@@ -649,11 +658,30 @@ function hydrateVerifiedBanner(cust) {
 }
 
 async function openBookingDialog(productId = null) {
+  selectedDialogProductId = productId ? Number(productId) : null;
+
+  // Jika pelanggan sudah login via unified Login Laravel, langsung arahkan ke menu booking di portal pelanggan
+  if (window.SANGGARA_LOGGED_IN_CUSTOMER) {
+    const basePortalBooking = window.SANGGARA_PORTAL_BOOKING_URL || '/pelanggan/booking';
+    window.location.href = selectedDialogProductId
+      ? `${basePortalBooking}?produk=${encodeURIComponent(selectedDialogProductId)}`
+      : basePortalBooking;
+    return;
+  }
+
   const dialog = document.getElementById('bookingDialogOverlay');
   if (!dialog) return;
 
   showDialogAlert('');
   loadRegDistricts();
+
+  const loginLink = document.getElementById('dialogLoginRedirectLink');
+  if (loginLink) {
+    const loginBase = window.SANGGARA_LOGIN_URL || '/login';
+    loginLink.href = selectedDialogProductId
+      ? `${loginBase}?produk=${encodeURIComponent(selectedDialogProductId)}`
+      : loginBase;
+  }
 
   const today = new Date();
   const tomorrow = new Date(today);
@@ -674,38 +702,14 @@ async function openBookingDialog(productId = null) {
     syncDialogPickupDate();
   }
 
-  if (productId) {
+  if (selectedDialogProductId) {
     const select = document.getElementById('dialogProductSelect');
-    if (select) select.value = productId;
+    if (select) select.value = selectedDialogProductId;
   }
 
   calculateDialogPrice();
-
-  const token = getStoredCustomerToken();
-  const cachedCust = getStoredCustomerProfile();
-
-  if (token && cachedCust) {
-    hydrateVerifiedBanner(cachedCust);
-    setDialogPanel('booking');
-    // Revalidate token silently in background
-    fetch('/api/public/customer/status', {
-      headers: { 'Accept': 'application/json', 'Authorization': `Bearer ${token}` }
-    }).then(r => {
-      if (!r.ok) {
-        clearVerifiedCustomerSession();
-        setDialogPanel('auth');
-      }
-      return r.json().catch(() => null);
-    }).then(json => {
-      if (json && json.status === 'success' && json.data?.customer) {
-        saveVerifiedCustomerSession(token, json.data.customer);
-        hydrateVerifiedBanner(json.data.customer);
-      }
-    }).catch(() => {});
-  } else {
-    switchWaAuthMode('register');
-    setDialogPanel('auth');
-  }
+  switchWaAuthMode('register');
+  setDialogPanel('auth');
 
   dialog.classList.add('active');
   document.body.style.overflow = 'hidden';
@@ -790,25 +794,41 @@ async function handleRequestWaOtp(e) {
 
   const phone = document.getElementById('regCustPhone')?.value.trim() || '';
   const name = document.getElementById('regCustName')?.value.trim() || '';
+  const password = document.getElementById('regCustPassword')?.value || '';
+  const passwordConfirm = document.getElementById('regCustPasswordConfirm')?.value || '';
   const kecEl = document.getElementById('regCustKec');
   const kecOpt = kecEl ? kecEl.options[kecEl.selectedIndex] : null;
   const kecName = kecOpt ? (kecOpt.getAttribute('data-name') || kecOpt.textContent.replace(/^Kec\.?\s*/i, '').trim()) : 'Purwakarta';
   const kelName = document.getElementById('regCustKel')?.value || '';
   const address = document.getElementById('regCustAddress')?.value.trim() || '';
 
+  if (!name) {
+    showDialogAlert('Silakan isi nama lengkap (digunakan sebagai username login).');
+    return;
+  }
   if (!phone) {
     showDialogAlert('Silakan isi nomor WhatsApp aktif Anda.');
     return;
   }
-  if (waAuthMode === 'register' && !name) {
-    showDialogAlert('Silakan isi nama lengkap untuk mendaftar.');
+  if (!password || password.length < 6) {
+    showDialogAlert('Kata sandi akun minimal harus terdiri dari 6 karakter.');
+    return;
+  }
+  if (password !== passwordConfirm) {
+    showDialogAlert('Konfirmasi kata sandi tidak cocok.');
+    return;
+  }
+  if (!address) {
+    showDialogAlert('Silakan lengkapi alamat lengkap Anda sesuai domisili.');
     return;
   }
 
   const payload = {
-    mode: waAuthMode,
+    mode: 'register',
     no_wa: phone,
     nama_pelanggan: name,
+    password,
+    require_password: true,
     nama_kecamatan: kecName,
     kelurahan_desa: kelName,
     alamat_lengkap: address
@@ -921,6 +941,18 @@ async function handleVerifyWaOtp(e) {
 
     if (!res.ok || json.status !== 'success') {
       showDialogAlert(json.message || 'Verifikasi OTP gagal.');
+      return;
+    }
+
+    if (json.data?.requires_login) {
+      clearVerifiedCustomerSession();
+      showDialogAlert('Akun berhasil dibuat & nomor WhatsApp terverifikasi! Mengarahkan ke halaman Login...', 'info');
+      const loginBase = window.SANGGARA_LOGIN_URL || '/login';
+      const username = encodeURIComponent(json.data.login_username || json.data.customer?.nama_pelanggan || '');
+      const prodQuery = selectedDialogProductId ? `&produk=${encodeURIComponent(selectedDialogProductId)}` : '';
+      setTimeout(() => {
+        window.location.href = `${loginBase}?registered=1&username=${username}${prodQuery}`;
+      }, 900);
       return;
     }
 

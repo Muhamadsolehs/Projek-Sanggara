@@ -359,7 +359,16 @@ class WhatsAppAndBookingFlowTest extends TestCase
 
     public function test_customer_portal_page_and_status_return_tracking_history_and_payments(): void
     {
-        $this->get('/pelanggan')->assertStatus(200)->assertSee('Portal Pelanggan');
+        // Belum login: rute menu pelanggan harus diarahkan ke halaman login terpadu (/login)
+        $this->get('/pelanggan')->assertRedirect('/login');
+        $this->get('/pelanggan/katalog')->assertRedirect('/login');
+        $this->get('/pelanggan/booking')->assertRedirect('/login');
+        $this->get('/pelanggan/tracking')->assertRedirect('/login');
+        $this->get('/pelanggan/history')->assertRedirect('/login');
+        $this->get('/pelanggan/pembayaran')->assertRedirect('/login');
+        $this->get('/pelanggan/profil')->assertRedirect('/login');
+        $this->get('/pelanggan/login')->assertRedirect('/login');
+        $this->get('/login')->assertStatus(200)->assertSee('Masuk Akun Pelanggan, Kasir &amp; Admin', false);
 
         Http::fake([
             'https://graph.facebook.com/*' => Http::response([
@@ -388,6 +397,15 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $custId = $verifyRes->json('data.customer.id_pelanggan');
         [$produk, $unit] = $this->seedProductAndUnit();
 
+        // Setelah verifikasi OTP (mode tanpa password): seluruh menu halaman pelanggan dapat diakses
+        $this->get('/pelanggan')->assertStatus(200)->assertSee('Dashboard Saya');
+        $this->get('/pelanggan/katalog')->assertStatus(200)->assertSee('Katalog Busana');
+        $this->get('/pelanggan/booking')->assertStatus(200)->assertSee('Booking Sewa');
+        $this->get('/pelanggan/tracking')->assertStatus(200)->assertSee('Tracking Pesanan');
+        $this->get('/pelanggan/history')->assertStatus(200)->assertSee('History Pesanan');
+        $this->get('/pelanggan/pembayaran')->assertStatus(200)->assertSee('Riwayat Pembayaran');
+        $this->get('/pelanggan/profil')->assertStatus(200)->assertSee('Profil &amp; Notif WA', false);
+
         // Kasir checkout -> records booking + PembayaranTransaksi (DP 25%)
         $this->postJson('/api/kasir/checkout', [
             'id_pelanggan' => $custId,
@@ -415,6 +433,92 @@ class WhatsAppAndBookingFlowTest extends TestCase
             'wa_notif_enabled' => false,
         ]);
         $prefRes->assertStatus(200)->assertJsonPath('data.customer.wa_notif_enabled', false);
+
+        // Logout -> membersihkan session sehingga /pelanggan kembali mengarah ke /login
+        $this->flushHeaders();
+        $this->get('/pelanggan/logout')->assertRedirect('/');
+        $this->get('/pelanggan')->assertRedirect('/login');
+    }
+
+    public function test_customer_registration_with_password_unified_login_and_portal_booking(): void
+    {
+        Http::fake([
+            'https://graph.facebook.com/*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => '6281234560099', 'wa_id' => '6281234560099']],
+                'messages' => [['id' => 'wamid.TEST_REG_PWD', 'message_status' => 'accepted']],
+            ], 200),
+        ]);
+
+        [$produk, $unit] = $this->seedProductAndUnit();
+
+        // 1. Pendaftaran pelanggan baru dari menu Home + password + alamat lengkap
+        $this->postJson('/api/public/customer/request-otp', [
+            'mode' => 'register',
+            'no_wa' => '081234560099',
+            'nama_pelanggan' => 'Sari Melati',
+            'password' => 'rahasia123',
+            'require_password' => true,
+            'nama_kecamatan' => 'Purwakarta',
+            'kelurahan_desa' => 'Nagri Kaler',
+            'alamat_lengkap' => 'Jl. Veteran No. 12 Purwakarta',
+        ])->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.no_wa', '6281234560099');
+
+        $verif = WaVerification::where('no_wa', '6281234560099')->latest('id')->firstOrFail();
+        $this->assertNotEmpty($verif->password_hash);
+        $verif->kode_otp_hash = Hash::make('654321');
+        $verif->save();
+
+        // 2. Verifikasi OTP -> akun User role 'pelanggan' terbuat & diarahkan login terlebih dahulu
+        $verRes = $this->postJson('/api/public/customer/verify-otp', [
+            'no_wa' => '081234560099',
+            'otp' => '654321',
+            'wa_notif_enabled' => true,
+        ]);
+        $verRes->assertStatus(200)
+            ->assertJsonPath('data.requires_login', true)
+            ->assertJsonPath('data.login_username', 'Sari Melati');
+
+        $pelanggan = Pelanggan::where('no_wa_normalized', '6281234560099')->firstOrFail();
+        $user = User::where('id_user', $pelanggan->id_user)->firstOrFail();
+        $this->assertSame('pelanggan', $user->role);
+        $this->assertSame('Sari Melati', $user->nama_lengkap);
+        $this->get('/pelanggan')->assertRedirect('/login');
+
+        // 3. Login terpadu dengan Username (Nama Lengkap) + Password + intended product
+        $loginRes = $this->post('/login', [
+            'login' => 'sari melati',
+            'password' => 'rahasia123',
+            'intended_product' => $produk->id_produk,
+        ]);
+        $loginRes->assertRedirect('/pelanggan/booking?produk=' . $produk->id_produk);
+        $this->assertAuthenticatedAs($user);
+
+        // Pelanggan tidak bisa mengakses dashboard admin/kasir, dan langsung diarahkan ke portal pelanggan
+        $this->get('/dashboard')->assertRedirect('/pelanggan');
+
+        // Pelanggan dapat membuka katalog & halaman booking langsung di dalam dashboard
+        $this->get('/pelanggan/katalog')->assertStatus(200)->assertSee('Katalog Busana');
+        $this->get('/pelanggan/booking?produk=' . $produk->id_produk)->assertStatus(200)->assertSee('Booking Sewa');
+
+        // Pelanggan langsung melakukan booking di dalam portal menggunakan session login Laravel
+        $bookRes = $this->postJson('/api/public/booking', [
+            'id_produk' => $produk->id_produk,
+            'id_unit' => $unit->id_unit,
+            'tgl_pakai' => '2026-12-30',
+            'opsi_pembayaran' => 'dp',
+            'wa_notif_enabled' => true,
+        ]);
+        $bookRes->assertStatus(201)->assertJsonPath('status', 'success');
+
+        // Logout pelanggan, lalu verifikasi login staff kasir di menu /login yang sama
+        $this->get('/pelanggan/logout')->assertRedirect('/');
+        $this->post('/login', [
+            'login' => 'kasir@test.local',
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
     }
 
     private function seedProductAndUnit(): array
@@ -476,6 +580,7 @@ class WhatsAppAndBookingFlowTest extends TestCase
 
         Schema::create('pelanggan', function (Blueprint $table) {
             $table->increments('id_pelanggan');
+            $table->unsignedInteger('id_user')->nullable()->unique();
             $table->string('kode_pelanggan')->nullable();
             $table->string('nama_pelanggan');
             $table->string('no_telepon');
@@ -588,6 +693,7 @@ class WhatsAppAndBookingFlowTest extends TestCase
             $table->string('kode_otp_hash');
             $table->string('mode', 20)->default('register');
             $table->string('nama_pelanggan', 100)->nullable();
+            $table->string('password_hash')->nullable();
             $table->string('nama_kecamatan', 60)->nullable();
             $table->string('kelurahan_desa', 60)->nullable();
             $table->text('alamat_lengkap')->nullable();

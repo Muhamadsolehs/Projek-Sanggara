@@ -40,13 +40,22 @@
 
         <!-- Action Buttons -->
         <div class="shadcn-header-actions">
-          <a href="{{ url('/pelanggan') }}" class="btn-shadcn-outline ac-btn-ghost" title="Cek Riwayat & Tracking Pesanan Saya">
-            <span>Cek Pesanan</span>
-          </a>
-          <a href="{{ url('/login') }}" class="btn-shadcn-outline ac-btn-ghost" title="Masuk ke Dashboard Sistem Kasir">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
-            <span>Masuk Admin</span>
-          </a>
+          @auth
+            @if(auth()->user()->role === 'pelanggan')
+              <a href="{{ url('/pelanggan') }}" class="btn-shadcn-outline ac-btn-ghost" title="Buka Dashboard Pelanggan">
+                <span>Portal Pelanggan</span>
+              </a>
+            @else
+              <a href="{{ url('/dashboard') }}" class="btn-shadcn-outline ac-btn-ghost" title="Buka Dashboard Sistem">
+                <span>Dashboard</span>
+              </a>
+            @endif
+          @else
+            <a href="{{ url('/login') }}" class="btn-shadcn-outline ac-btn-ghost" title="Masuk ke Akun Pelanggan atau Admin/Kasir">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+              <span>Masuk</span>
+            </a>
+          @endauth
           <button type="button" class="btn-ac-moving-border nav-cta-btn" onclick="openBookingDialog()">
             <span class="btn-ac-inner">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -614,7 +623,7 @@
           <li><a href="#katalog">Katalog Busana</a></li>
           <li><a href="#faq">FAQ</a></li>
           <li><a href="{{ url('/pelanggan') }}">Portal Pelanggan</a></li>
-          <li><a href="{{ url('/login') }}">Portal Kasir / Admin</a></li>
+          <li><a href="{{ url('/login') }}">Masuk Akun</a></li>
         </ul>
       </div>
 
@@ -630,8 +639,8 @@
     <div class="shadcn-dialog-card">
       <div class="shadcn-dialog-header">
         <div>
-          <h3 class="dialog-title-h3" id="dialogMainTitle">Reservasi Busana Online</h3>
-          <p class="dialog-desc-p" id="dialogMainDesc">Daftar &amp; verifikasi nomor WhatsApp untuk menerima notifikasi jadwal sewa.</p>
+          <h3 class="dialog-title-h3" id="dialogMainTitle">Daftar Akun Pelanggan</h3>
+          <p class="dialog-desc-p" id="dialogMainDesc">Lengkapi data diri, kata sandi, dan verifikasi nomor WhatsApp untuk melanjutkan booking busana.</p>
         </div>
         <button type="button" class="btn-dialog-close" onclick="closeBookingDialog()" aria-label="Tutup Dialog">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -646,24 +655,24 @@
         </div>
         <div class="dialog-step-pill" id="stepPillBooking">
           <span class="step-num-circle">2</span>
-          <span>Pilih Busana &amp; Booking</span>
+          <span>Login &amp; Booking Portal</span>
         </div>
       </div>
 
       <div class="shadcn-dialog-body">
         <div id="waDialogAlert" class="dialog-alert-box" style="display: none;"></div>
 
-        <!-- PANEL 1: DAFTAR / MASUK DENGAN NOMOR WA -->
+        <!-- PANEL 1: DAFTAR AKUN PELANGGAN & VERIFIKASI WA -->
         <div id="waAuthPanel">
-          <div class="wa-mode-tabs">
-            <button type="button" class="wa-mode-tab active" data-wa-mode="register" onclick="switchWaAuthMode('register')">Daftar Pelanggan Baru</button>
-            <button type="button" class="wa-mode-tab" data-wa-mode="login" onclick="switchWaAuthMode('login')">Sudah Terdaftar (Masuk WA)</button>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0; margin-bottom:14px; font-size:12.5px; color:#475569;">
+            <span>Sudah pernah mendaftar sebelumnya?</span>
+            <a id="dialogLoginRedirectLink" href="{{ url('/login') }}" style="color:#059669; font-weight:700; text-decoration:none; white-space:nowrap;">Masuk di sini &rarr;</a>
           </div>
 
           <form id="waRegisterForm" onsubmit="handleRequestWaOtp(event)">
             <div class="shadcn-form-item" id="regNameGroup">
-              <label class="shadcn-label" for="regCustName">Nama Lengkap <span style="color: #ef4444;">*</span></label>
-              <input type="text" id="regCustName" class="shadcn-input" placeholder="Contoh: Siti Nurhaliza">
+              <label class="shadcn-label" for="regCustName">Nama Lengkap (Username Login) <span style="color: #ef4444;">*</span></label>
+              <input type="text" id="regCustName" class="shadcn-input" placeholder="Contoh: Siti Nurhaliza" required>
             </div>
 
             <div class="shadcn-form-item">
@@ -671,24 +680,35 @@
               <input type="tel" id="regCustPhone" class="shadcn-input" placeholder="08xxxxxxxxxx (untuk OTP &amp; notifikasi sewa)" required>
             </div>
 
+            <div class="shadcn-form-row" id="regPasswordGroup">
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="regCustPassword">Kata Sandi <span style="color: #ef4444;">*</span></label>
+                <input type="password" id="regCustPassword" class="shadcn-input" minlength="6" placeholder="Min. 6 karakter" required>
+              </div>
+              <div class="shadcn-form-item">
+                <label class="shadcn-label" for="regCustPasswordConfirm">Ulangi Kata Sandi <span style="color: #ef4444;">*</span></label>
+                <input type="password" id="regCustPasswordConfirm" class="shadcn-input" minlength="6" placeholder="Ketik ulang kata sandi" required>
+              </div>
+            </div>
+
             <div class="shadcn-form-row" id="regRegionGroup">
               <div class="shadcn-form-item">
-                <label class="shadcn-label" for="regCustKec">Kecamatan (Purwakarta)</label>
-                <select id="regCustKec" class="shadcn-select" onchange="onRegDistrictChange()">
+                <label class="shadcn-label" for="regCustKec">Kecamatan (Purwakarta) <span style="color: #ef4444;">*</span></label>
+                <select id="regCustKec" class="shadcn-select" onchange="onRegDistrictChange()" required>
                   <option value="3214100" data-name="Purwakarta" selected>Kecamatan Purwakarta</option>
                 </select>
               </div>
               <div class="shadcn-form-item">
-                <label class="shadcn-label" for="regCustKel">Kelurahan / Desa</label>
-                <select id="regCustKel" class="shadcn-select">
+                <label class="shadcn-label" for="regCustKel">Kelurahan / Desa <span style="color: #ef4444;">*</span></label>
+                <select id="regCustKel" class="shadcn-select" required>
                   <option value="Nagri Kaler" selected>Nagri Kaler</option>
                 </select>
               </div>
             </div>
 
             <div class="shadcn-form-item" id="regAddressGroup">
-              <label class="shadcn-label" for="regCustAddress">Alamat Lengkap (Opsional)</label>
-              <input type="text" id="regCustAddress" class="shadcn-input" placeholder="Nama jalan, blok, atau patokan rumah...">
+              <label class="shadcn-label" for="regCustAddress">Alamat Lengkap <span style="color: #ef4444;">*</span></label>
+              <input type="text" id="regCustAddress" class="shadcn-input" placeholder="Nama jalan, blok, RT/RW, atau patokan rumah..." required>
             </div>
 
             <button type="submit" id="btnSendWaOtp" class="btn-dialog-submit">
@@ -717,7 +737,7 @@
             </label>
 
             <button type="submit" id="btnVerifyWaOtp" class="btn-dialog-submit">
-              <span>Verifikasi Nomor WhatsApp &amp; Lanjut Booking</span>
+              <span>Verifikasi WhatsApp &amp; Lanjut Login</span>
             </button>
 
             <div style="display: flex; justify-content: space-between; margin-top: 12px; font-size: 12.5px;">
@@ -836,6 +856,11 @@
     </div>
   </div>
 
+  <script>
+    window.SANGGARA_LOGGED_IN_CUSTOMER = @json(auth()->check() && auth()->user()?->role === 'pelanggan');
+    window.SANGGARA_LOGIN_URL = @json(url('/login'));
+    window.SANGGARA_PORTAL_BOOKING_URL = @json(url('/pelanggan/booking'));
+  </script>
   <script src="{{ asset('js/landing.js') }}"></script>
 </body>
 </html>
