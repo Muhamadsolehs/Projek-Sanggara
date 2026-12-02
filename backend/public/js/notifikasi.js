@@ -542,46 +542,178 @@
 
     async kirimWa(idBooking, btnEl, tipe = 'pengingat_jadwal') {
       if (!idBooking) return;
-      const origText = btnEl ? btnEl.textContent : 'Kirim WA';
-      try {
-        if (btnEl) {
-          btnEl.disabled = true;
-          btnEl.textContent = 'Mengirim...';
-        }
-        const base = (typeof SanggaraAPI !== 'undefined' && SanggaraAPI.baseUrl)
-          ? SanggaraAPI.baseUrl
-          : (window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api' : `${window.location.origin}/api`);
-        const res = await fetch(`${base}/notifikasi/kirim-wa`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ id_booking: idBooking, tipe })
-        });
-        const json = await res.json();
-        const data = json.data || {};
-        if (res.ok && data.sent) {
-          if (btnEl) btnEl.textContent = 'WA Terkirim';
-          if (window.SanggaraModal && SanggaraModal.toast) {
-            SanggaraModal.toast(json.message || 'Notifikasi WhatsApp terkirim ke customer.', 'success');
-          } else {
-            alert(json.message || 'Notifikasi WhatsApp terkirim ke customer.');
-          }
-        } else {
-          if (btnEl) btnEl.textContent = origText;
-          const msg = json.message || 'Notifikasi dicatat di log.';
-          if (data.wa_link && confirm(`${msg}\n\nBuka WhatsApp Web/App untuk kirim manual ke customer?`)) {
-            window.open(data.wa_link, '_blank', 'noopener');
-          } else if (window.SanggaraModal && SanggaraModal.toast) {
-            SanggaraModal.toast(msg, 'warning');
-          } else {
-            alert(msg);
-          }
-        }
-      } catch (err) {
-        if (btnEl) btnEl.textContent = origText;
-        alert('Gagal mengirim WA: ' + (err.message || 'Kesalahan jaringan'));
-      } finally {
-        if (btnEl) btnEl.disabled = false;
+      const notif = (this.notifications || []).find(n => Number(n.id_booking) === Number(idBooking)) || {};
+      const customerName = notif.pelanggan || 'Pelanggan';
+      const customerPhone = notif.no_telepon || '-';
+      const defaultMsg = this.buildDefaultReminderText({
+        customerName,
+        noBooking: notif.no_booking || idBooking,
+        items: notif.produk || 'Busana Sewa',
+        kategori: tipe || notif.kategori,
+        tanggalTarget: notif.tanggal_target_formatted || '-'
+      });
+      this.openWaModal({
+        idBooking,
+        customerName,
+        customerPhone,
+        defaultMsg,
+        tipe: tipe || 'pengingat_jadwal',
+        triggerBtn: btnEl
+      });
+    },
+
+    buildDefaultReminderText({ customerName, noBooking, items, kategori, tanggalTarget, pickup, pickin }) {
+      const nama = customerName || 'Pelanggan';
+      const no = noBooking || '-';
+      const prod = items || 'Busana Sewa';
+      if (kategori === 'overdue') {
+        return `*PENGINGAT PENGEMBALIAN TERLAMBAT - SANGGARA (GALERI SBF)*\n\nHalo *${nama}*,\nBooking *#${no}* (${prod}) sudah melewati batas pengembalian (${tanggalTarget || pickin || '-'}).\nMohon konfirmasi pengembalian busana hari ini. Terima kasih.`;
       }
+      if (kategori === 'pengembalian') {
+        return `*PENGINGAT PENGEMBALIAN HARI INI - SANGGARA (GALERI SBF)*\n\nHalo *${nama}*,\nMengingatkan jadwal pengembalian busana Booking *#${no}* (${prod}) hari ini (${tanggalTarget || pickin || '-'}, maks 18.00 WIB).\nTerima kasih.`;
+      }
+      return `*PENGINGAT JADWAL SEWA - SANGGARA (GALERI SBF)*\n\nHalo *${nama}*,\nMengingatkan jadwal Booking *#${no}* (${prod}):\n- Jadwal Ambil: *${pickup || tanggalTarget || '-'}*\n- Batas Kembali: *${pickin || '-'}*\n\nMohon konfirmasi jika ada kendala. Terima kasih.`;
+    },
+
+    openWaModal(opts) {
+      let modal = document.getElementById('sanggaraWaCustomModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'sanggaraWaCustomModal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px;';
+        modal.innerHTML = `
+          <div style="width:100%;max-width:480px;background:#fff;border-radius:14px;border:1px solid #e4e4e7;box-shadow:0 20px 40px rgba(15,23,42,0.2);overflow:hidden;font-family:inherit;">
+            <div style="padding:14px 18px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <h4 style="margin:0;font-size:15px;font-weight:700;color:#0f172a;">Kirim Pengingat WhatsApp</h4>
+                <div id="waModalTargetInfo" style="font-size:12px;color:#64748b;margin-top:2px;">-</div>
+              </div>
+              <button type="button" id="waModalCloseBtn" style="background:none;border:none;font-size:20px;line-height:1;color:#64748b;cursor:pointer;">&times;</button>
+            </div>
+            <div style="padding:16px 18px;">
+              <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e4e4e7;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#1e293b;">
+                  <input type="radio" name="waModalMode" value="template" checked style="accent-color:#059669;">
+                  <span>Template Meta (Otomatis)</span>
+                </label>
+                <label style="flex:1;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e4e4e7;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#1e293b;">
+                  <input type="radio" name="waModalMode" value="custom" style="accent-color:#059669;">
+                  <span>Pesan Custom</span>
+                </label>
+              </div>
+              <div id="waModalTemplateInfo" style="display:block;padding:10px 12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:12px;color:#065f46;line-height:1.45;margin-bottom:10px;">
+                Memakai template resmi <strong>sanggara_pengingat_jadwal</strong> (kategori UTILITY) — dapat masuk langsung ke nomor customer tanpa perlu chat duluan.
+              </div>
+              <div id="waModalCustomWrap" style="display:none;">
+                <label for="waModalMessageInput" style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;">Isi Pesan WhatsApp (dapat diedit):</label>
+                <textarea id="waModalMessageInput" rows="6" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #d4d4d8;border-radius:8px;font-size:12.5px;line-height:1.45;resize:vertical;"></textarea>
+                <div style="font-size:11px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 8px;margin-top:6px;">
+                  <strong>Catatan Meta:</strong> Pesan Custom via API hanya masuk jika customer sudah chat/membalas ke <strong>+62 877-8213-0481</strong> dalam 24 jam terakhir. Jika belum, klik <strong>Buka WA Manual</strong> di bawah.
+                </div>
+              </div>
+            </div>
+            <div style="padding:12px 18px;border-top:1px solid #f1f5f9;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="waModalManualBtn" style="padding:8px 12px;border-radius:8px;border:1px solid #86efac;background:#f0fdf4;color:#15803d;font-size:12px;font-weight:600;cursor:pointer;">Buka WA Manual</button>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="waModalCancelBtn" style="padding:8px 14px;border-radius:8px;border:1px solid #e4e4e7;background:#fff;color:#475569;font-size:12.5px;font-weight:600;cursor:pointer;">Batal</button>
+                <button type="button" id="waModalSendBtn" style="padding:8px 16px;border-radius:8px;border:none;background:#059669;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;">Kirim WhatsApp</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        const closeFn = () => { modal.style.display = 'none'; };
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeFn(); });
+        document.getElementById('waModalCloseBtn').onclick = closeFn;
+        document.getElementById('waModalCancelBtn').onclick = closeFn;
+        modal.querySelectorAll('input[name="waModalMode"]').forEach((r) => {
+          r.addEventListener('change', () => {
+            const isCustom = r.value === 'custom' && r.checked;
+            document.getElementById('waModalCustomWrap').style.display = isCustom ? 'block' : 'none';
+            document.getElementById('waModalTemplateInfo').style.display = isCustom ? 'none' : 'block';
+          });
+        });
+      }
+
+      document.getElementById('waModalTargetInfo').textContent = `${opts.customerName || 'Pelanggan'} • ${opts.customerPhone || '-'}`;
+      const msgBox = document.getElementById('waModalMessageInput');
+      msgBox.value = opts.defaultMsg || '';
+      const tplRadio = modal.querySelector('input[name="waModalMode"][value="template"]');
+      if (tplRadio) tplRadio.checked = true;
+      document.getElementById('waModalCustomWrap').style.display = 'none';
+      document.getElementById('waModalTemplateInfo').style.display = 'block';
+      modal.style.display = 'flex';
+
+      const manualBtn = document.getElementById('waModalManualBtn');
+      if (manualBtn) {
+        manualBtn.onclick = () => {
+          let digits = String(opts.customerPhone || '').replace(/\D+/g, '');
+          if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+          else if (digits.startsWith('8')) digits = '62' + digits;
+          if (!digits) {
+            alert('Nomor telepon customer tidak valid untuk WhatsApp.');
+            return;
+          }
+          const txt = encodeURIComponent(msgBox.value.trim() || opts.defaultMsg || '');
+          window.open(`https://wa.me/${digits}?text=${txt}`, '_blank', 'noopener');
+        };
+      }
+
+      const sendBtn = document.getElementById('waModalSendBtn');
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Kirim WhatsApp';
+      sendBtn.onclick = async () => {
+        const mode = modal.querySelector('input[name="waModalMode"]:checked')?.value || 'template';
+        const customText = mode === 'custom' ? msgBox.value.trim() : '';
+        if (mode === 'custom' && !customText) {
+          alert('Silakan isi pesan WhatsApp atau pilih mode Template Meta.');
+          msgBox.focus();
+          return;
+        }
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Mengirim...';
+        try {
+          const base = (typeof SanggaraAPI !== 'undefined' && SanggaraAPI.baseUrl)
+            ? SanggaraAPI.baseUrl
+            : (window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api' : `${window.location.origin}/api`);
+          const res = await fetch(`${base}/notifikasi/kirim-wa`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              id_booking: opts.idBooking,
+              pesan: customText || undefined,
+              tipe: opts.tipe || 'pengingat_jadwal'
+            })
+          });
+          const json = await res.json();
+          const data = json.data || {};
+          modal.style.display = 'none';
+          if (res.ok && data.sent) {
+            if (opts.triggerBtn && opts.triggerBtn.classList.contains('btn-notif-wa')) {
+              opts.triggerBtn.textContent = 'WA Terkirim';
+            }
+            if (window.SanggaraModal && SanggaraModal.toast) {
+              SanggaraModal.toast(json.message || 'Notifikasi WhatsApp terkirim ke customer.', 'success');
+            } else {
+              alert(json.message || 'Notifikasi WhatsApp terkirim ke customer.');
+            }
+          } else {
+            const msg = json.message || 'Notifikasi dicatat di log.';
+            if (data.wa_link && confirm(`${msg}\n\nBuka WhatsApp Web/App untuk kirim manual ke customer?`)) {
+              window.open(data.wa_link, '_blank', 'noopener');
+            } else if (window.SanggaraModal && SanggaraModal.toast) {
+              SanggaraModal.toast(msg, 'warning');
+            } else {
+              alert(msg);
+            }
+          }
+        } catch (err) {
+          alert('Gagal mengirim WA: ' + (err.message || 'Kesalahan jaringan'));
+        } finally {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Kirim WhatsApp';
+        }
+      };
     },
 
     async mintaIzinPushNotif() {

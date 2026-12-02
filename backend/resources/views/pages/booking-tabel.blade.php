@@ -817,35 +817,29 @@
       }
     }
 
-    async function kirimWaBookingRow(idBooking, btnEl) {
+    function kirimWaBookingRow(idBooking, btnEl) {
       if (!idBooking) return;
-      try {
-        if (btnEl) {
-          btnEl.disabled = true;
-          btnEl.style.opacity = '0.5';
-        }
-        const res = await SanggaraAPI.kirimWaBooking(idBooking, '', 'pengingat_jadwal');
-        const data = res.data || {};
-        if (data.sent) {
-          if (window.SanggaraModal && SanggaraModal.toast) {
-            SanggaraModal.toast(res.message || 'Notifikasi WhatsApp terkirim ke customer.', 'success');
-          } else {
-            alert(res.message || 'Notifikasi WhatsApp terkirim ke customer.');
-          }
-        } else if (data.wa_link && confirm(`${res.message || 'Notifikasi dicatat di log.'}\n\nBuka WhatsApp Web/App untuk kirim manual ke customer?`)) {
-          window.open(data.wa_link, '_blank', 'noopener');
-        } else if (window.SanggaraModal && SanggaraModal.toast) {
-          SanggaraModal.toast(res.message || 'Notifikasi dicatat di log.', 'warning');
-        } else {
-          alert(res.message || 'Notifikasi dicatat di log.');
-        }
-      } catch (err) {
-        alert('Gagal mengirim notifikasi WA: ' + (err.message || 'Kesalahan jaringan'));
-      } finally {
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.style.opacity = '1';
-        }
+      const b = rawBookingList.find(item => item.id_booking === idBooking);
+      if (window.SanggaraNotifikasi && typeof SanggaraNotifikasi.openWaModal === 'function') {
+        const kategori = b && String(b.status).toLowerCase() === 'diambil'
+          ? (b.is_overdue ? 'overdue' : 'pengembalian')
+          : 'pengambilan';
+        const defaultMsg = SanggaraNotifikasi.buildDefaultReminderText({
+          customerName: b ? b.nama_konsumen : 'Pelanggan',
+          noBooking: b ? b.no_booking : idBooking,
+          items: b ? b.item : 'Busana Sewa',
+          kategori,
+          pickup: b ? b.pickup : '-',
+          pickin: b ? b.pickin : '-'
+        });
+        SanggaraNotifikasi.openWaModal({
+          idBooking,
+          customerName: b ? b.nama_konsumen : 'Pelanggan',
+          customerPhone: b ? (b.telepon || '-') : '-',
+          defaultMsg,
+          tipe: kategori,
+          triggerBtn: btnEl
+        });
       }
     }
 
