@@ -508,24 +508,12 @@ class PublicBookingController extends Controller
             return "{$p} ({$u})";
         })->implode(', ');
 
-        $pesan = trim((string)($validated['pesan'] ?? ''));
-        if ($pesan === '') {
-            $tglAmbil = $booking->tgl_ambil?->format('d M Y') ?: '-';
-            $tglKembali = $booking->tgl_kembali_rencana?->format('d M Y') ?: '-';
-            $pesan = "*PENGINGAT JADWAL SEWA - SANGGARA (GALERI SBF)*\n\n"
-                . "Halo *{$pelanggan->nama_pelanggan}*,\n"
-                . "Mengingatkan jadwal booking *#{$booking->no_booking}* ({$items}):\n"
-                . "- Jadwal Ambil: *{$tglAmbil}*\n"
-                . "- Batas Kembali: *{$tglKembali}*\n\n"
-                . "Terima kasih telah mempercayakan busana Anda di Galeri SBF!";
-        }
-
-        $res = $this->waService->sendMessage(
-            $pelanggan->no_wa_normalized ?: $pelanggan->no_telepon,
-            $pesan,
-            $validated['tipe'] ?? 'pengingat_jadwal',
-            $pelanggan->id_pelanggan,
-            $booking->id_booking
+        $res = $this->waService->sendScheduleReminder(
+            $pelanggan,
+            $booking,
+            $items ?: 'Busana Sewa',
+            (string)($validated['pesan'] ?? ''),
+            $validated['tipe'] ?? 'pengingat_jadwal'
         );
 
         $msg = $res['sent']

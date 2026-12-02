@@ -47,10 +47,22 @@ class WhatsAppService
         $metaErrorCode = null;
         $metaErrorMessage = null;
         $needsChatFirst = false;
+        $usedTemplate = !empty($templateConfig['name']);
 
         if (!$mockMode && $metaPhoneId !== '' && $metaToken !== '') {
             $provider = 'meta_cloud_api';
             $endpoint = "https://graph.facebook.com/{$metaVersion}/{$metaPhoneId}/messages";
+
+            $buildTextPayload = static fn (): array => [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $target,
+                'type' => 'text',
+                'text' => [
+                    'preview_url' => false,
+                    'body' => $message,
+                ],
+            ];
 
             $payload = [
                 'messaging_product' => 'whatsapp',
@@ -58,7 +70,7 @@ class WhatsAppService
                 'to' => $target,
             ];
 
-            if (!empty($templateConfig['name'])) {
+            if ($usedTemplate) {
                 $payload['type'] = 'template';
                 $payload['template'] = [
                     'name' => $templateConfig['name'],
@@ -68,11 +80,7 @@ class WhatsAppService
                     $payload['template']['components'] = $templateConfig['components'];
                 }
             } else {
-                $payload['type'] = 'text';
-                $payload['text'] = [
-                    'preview_url' => false,
-                    'body' => $message,
-                ];
+                $payload = $buildTextPayload();
             }
 
             try {
@@ -83,6 +91,22 @@ class WhatsAppService
 
                 $responseRaw = $resp->body();
                 $json = $resp->json();
+
+                // Jika template belum berstatus APPROVED (masih PENDING / belum siap), fallback otomatis ke text
+                $firstErrCode = (int)($json['error']['code'] ?? 0);
+                if ($usedTemplate && (!$resp->successful() || empty($json['messages'][0]['id'])) && in_array($firstErrCode, [132001, 132015, 132016], true)) {
+                    Log::info('Meta WA template not ready yet, falling back to text', [
+                        'template' => $templateConfig['name'],
+                        'code' => $firstErrCode,
+                    ]);
+                    $usedTemplate = false;
+                    $resp = Http::timeout(12)
+                        ->withToken($metaToken)
+                        ->acceptJson()
+                        ->post($endpoint, $buildTextPayload());
+                    $responseRaw = $resp->body();
+                    $json = $resp->json();
+                }
 
                 if ($resp->successful() && !empty($json['messages'][0]['id'])) {
                     $statusKirim = 'sent';
@@ -163,7 +187,7 @@ class WhatsAppService
             'sent' => $sent,
             'sandbox' => ($provider === 'sandbox'),
             'provider' => $provider,
-            'used_template' => !empty($templateConfig['name']),
+            'used_template' => $usedTemplate,
             'status_kirim' => $statusKirim,
             'target' => $target,
             'log_id' => $log->id,
@@ -187,16 +211,17 @@ class WhatsAppService
         $tplName = trim((string)config('services.whatsapp.otp_template', ''));
         $tplConfig = null;
         if ($tplName !== '') {
-            $tplConfig = [
-                'name' => $tplName,
-                'language' => trim((string)config('services.whatsapp.otp_template_lang', 'id')) ?: 'id',
-                'components' => [
-                    [
-                        'type' => 'body',
-                        'parameters' => [
-                            ['type' => 'text', 'text' => $otp],
-                        ],
-                    ],
+            $tplConfig = $this->buildBodyTemplate(
+                $tplName,
+                trim((string)config('services.whatsapp.otp_template_lang', 'id')) ?: 'id',
+                [$otp]
+            );
+            $tplConfig['components'][] = [
+                'type' => 'button',
+                'sub_type' => 'url',
+                'index' => '0',
+                'parameters' => [
+                    ['type' => 'text', 'text' => $otp],
                 ],
             ];
         }
@@ -222,6 +247,7 @@ class WhatsAppService
             ? '*KONFIRMASI BOOKING ONLINE - SANGGARA (GALERI SBF)*'
             : '*KONFIRMASI BOOKING & NOTA - SANGGARA (GALERI SBF)*';
         $busanaLine = $unitName !== '' ? "*{$productName}* ({$unitName})" : "*{$productName}*";
+        $busanaPlain = $unitName !== '' ? "{$productName} ({$unitName})" : $productName;
         $nominalLabel = $isOnline ? 'Estimasi Bayar Awal' : 'Pembayaran Dicatat';
 
         $pesan = "{$judul}\n"
@@ -239,12 +265,100 @@ class WhatsAppService
             . "Notifikasi pengingat H-1 pengambilan & pengembalian akan dikirim ke nomor WhatsApp ini.\n"
             . "Alamat Galeri SBF: Jln. Veteran gang keramik perum Cihideung Indah blok A1, Purwakarta.";
 
+        $bookingTpl = trim((string)config('services.whatsapp.booking_template', ''));
+        $tplConfig = null;
+        if ($bookingTpl !== '') {
+            $tplConfig = $this->buildBodyTemplate(
+                $bookingTpl,
+                trim((string)config('services.whatsapp.booking_template_lang', 'id')) ?: 'id',
+                [
+                    $pelanggan->nama_pelanggan,
+                    (string)$booking->no_booking,
+                    $busanaPlain,
+                    $ambil,
+                    $pakai,
+                    $kembali,
+                    "{$opsiLabel} ({$estimasiFmt})",
+                ]
+            );
+        }
+
         return $this->sendMessage(
             $pelanggan->no_wa_normalized ?: $pelanggan->no_telepon,
             $pesan,
             'konfirmasi_booking',
             $pelanggan->id_pelanggan,
-            $booking->id_booking
+            $booking->id_booking,
+            $tplConfig
         );
+    }
+
+    public function sendScheduleReminder(
+        Pelanggan $pelanggan,
+        $booking,
+        string $itemsSummary,
+        string $customMessage = '',
+        string $tipe = 'pengingat_jadwal'
+    ): array {
+        $tglAmbil = $booking->tgl_ambil?->format('d M Y') ?: '-';
+        $tglKembali = $booking->tgl_kembali_rencana?->format('d M Y') ?: '-';
+        $pesan = trim($customMessage);
+        $isCustom = $pesan !== '';
+
+        if (!$isCustom) {
+            $pesan = "*PENGINGAT JADWAL SEWA - SANGGARA (GALERI SBF)*\n\n"
+                . "Halo *{$pelanggan->nama_pelanggan}*,\n"
+                . "Mengingatkan jadwal booking *#{$booking->no_booking}* ({$itemsSummary}):\n"
+                . "- Jadwal Ambil: *{$tglAmbil}*\n"
+                . "- Batas Kembali: *{$tglKembali}*\n\n"
+                . "Terima kasih telah mempercayakan busana Anda di Galeri SBF!";
+        }
+
+        $reminderTpl = trim((string)config('services.whatsapp.reminder_template', ''));
+        $tplConfig = null;
+        if (!$isCustom && $reminderTpl !== '') {
+            $tplConfig = $this->buildBodyTemplate(
+                $reminderTpl,
+                trim((string)config('services.whatsapp.reminder_template_lang', 'id')) ?: 'id',
+                [
+                    $pelanggan->nama_pelanggan,
+                    (string)$booking->no_booking,
+                    $itemsSummary,
+                    $tglAmbil,
+                    $tglKembali,
+                ]
+            );
+        }
+
+        return $this->sendMessage(
+            $pelanggan->no_wa_normalized ?: $pelanggan->no_telepon,
+            $pesan,
+            $tipe,
+            $pelanggan->id_pelanggan,
+            $booking->id_booking,
+            $tplConfig
+        );
+    }
+
+    private function buildBodyTemplate(string $name, string $lang, array $values): array
+    {
+        $params = array_map(static function ($val) {
+            $clean = trim((string)preg_replace('/\s{2,}/', ' ', str_replace(["\r", "\n", "\t"], ' ', (string)$val)));
+            return [
+                'type' => 'text',
+                'text' => $clean !== '' ? $clean : '-',
+            ];
+        }, $values);
+
+        return [
+            'name' => $name,
+            'language' => $lang,
+            'components' => [
+                [
+                    'type' => 'body',
+                    'parameters' => $params,
+                ],
+            ],
+        ];
     }
 }
