@@ -218,7 +218,7 @@ function renderPopularProducts() {
     const fallbackSrc = resolveCategoryImage(item.kategori);
     const ready = Number(item.stok_siap || 0);
     return `
-      <div class="sbf-popular-card" onclick="openBookingDialog(${Number(item.id_produk)})">
+      <div class="sbf-popular-card ac-spotlight" data-spotlight="true" onclick="openBookingDialog(${Number(item.id_produk)})">
         <div class="sbf-popular-thumb">
           <img src="${escapeHtmlAttr(imgSrc)}" alt="${escapeHtmlAttr(item.nama_produk)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHtmlAttr(fallbackSrc)}';">
           <span class="sbf-float-stock">${ready > 0 ? `✓ ${ready} Unit Siap` : 'Terjadwal'}</span>
@@ -547,7 +547,7 @@ function renderCatalog() {
     const fallbackSrc = resolveCategoryImage(item.kategori);
 
     return `
-      <div class="sbf-product-card">
+      <div class="sbf-product-card ac-spotlight" data-spotlight="true">
         <div class="sbf-product-thumb">
           <img src="${escapeHtmlAttr(imgSrc)}" alt="${escapeHtmlAttr(item.nama_produk)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${escapeHtmlAttr(fallbackSrc)}';">
           <span class="sbf-product-badge ${badgeClass}">${badgeText}</span>
@@ -1249,8 +1249,78 @@ async function submitBookingDialog(e) {
   }
 }
 
-// 10. Lightweight Sticky Navbar & Scroll-Spy (Zero mousemove thrashing)
+// 10. Aceternity Interactions (rAF-Throttled Spotlight, 3D Tilt, Pause Offscreen & Scroll-Spy)
 function initAceternityLandingEffects() {
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+
+  // Single delegated rAF mousemove for CardSpotlight + 3D Portrait Tilt (desktop fine pointer only)
+  if (finePointer && !prefersReduced) {
+    let spotRaf = null;
+    let lastEvt = null;
+    const portraitCard = document.getElementById('portraitTiltCard');
+
+    document.addEventListener('mousemove', (e) => {
+      lastEvt = e;
+      if (spotRaf) return;
+      spotRaf = window.requestAnimationFrame(() => {
+        const evt = lastEvt;
+        spotRaf = null;
+        if (!evt || !evt.target) return;
+
+        const card = evt.target.closest('[data-spotlight="true"]');
+        if (card) {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--spot-x', `${evt.clientX - rect.left}px`);
+          card.style.setProperty('--spot-y', `${evt.clientY - rect.top}px`);
+        }
+
+        if (portraitCard && evt.target.closest('#portraitTiltCard')) {
+          const r = portraitCard.getBoundingClientRect();
+          const x = (evt.clientX - r.left) / r.width - 0.5;
+          const y = (evt.clientY - r.top) / r.height - 0.5;
+          portraitCard.style.transform = `perspective(900px) rotateX(${(-y * 4.5).toFixed(2)}deg) rotateY(${(x * 5.2).toFixed(2)}deg)`;
+        } else if (portraitCard && portraitCard.style.transform) {
+          portraitCard.style.transform = '';
+        }
+      });
+    }, { passive: true });
+  }
+
+  // Pause animated surfaces when scrolled offscreen + progressive reveal
+  if ('IntersectionObserver' in window) {
+    const animObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        entry.target.classList.toggle('in-viewport', entry.isIntersecting);
+      });
+    }, { threshold: 0.05 });
+
+    document.querySelectorAll('.ac-anim-surface').forEach(el => animObserver.observe(el));
+
+    if (!prefersReduced) {
+      const revealObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            entry.target.classList.remove('will-reveal');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+      document.querySelectorAll('.ac-reveal').forEach(el => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.92) {
+          el.classList.add('will-reveal');
+          revealObserver.observe(el);
+        } else {
+          el.classList.add('is-visible');
+        }
+      });
+    }
+  }
+
+  // Sticky navbar scroll elevation + rAF scroll-spy
   const navbar = document.getElementById('topNavbar');
   const navLinks = Array.from(document.querySelectorAll('#sbfNavLinks a'));
   const sections = navLinks

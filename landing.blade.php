@@ -18,8 +18,8 @@
 </head>
 <body class="sbf-landing-body">
 
-  <!-- ================= 1. TOP CLEAN NAVBAR ================= -->
-  <header class="sbf-navbar" id="topNavbar">
+  <!-- ================= 1. TOP CLEAN NAVBAR (ACETERNITY FLOATING GLASS) ================= -->
+  <header class="sbf-navbar ac-glass-header" id="topNavbar">
     <div class="shadcn-container">
       <div class="sbf-nav-inner">
         <a href="#home" class="sbf-brand">
@@ -47,8 +47,8 @@
             <a href="{{ url('/login') }}" class="sbf-btn-ghost" title="Masuk Akun Pelanggan atau Admin/Kasir">Masuk</a>
           @endauth
 
-          <button type="button" class="sbf-btn-primary" onclick="openBookingDialog()">
-            <span>Booking</span>
+          <button type="button" class="ac-moving-border" onclick="openBookingDialog()">
+            <span class="ac-moving-inner">Booking</span>
           </button>
 
           <button type="button" class="sbf-mobile-toggle" id="sbfMobileToggle" onclick="toggleLandingMobileMenu()" aria-label="Buka Menu">
@@ -59,21 +59,26 @@
     </div>
   </header>
 
-  <!-- ================= 2. HERO BANNER + FLOATING AVAILABILITY SEARCH DOCK ================= -->
+  <!-- ================= 2. HERO BANNER (ACETERNITY BEAMS + HIGHLIGHT) + FLOATING SEARCH DOCK ================= -->
   <section class="sbf-hero-section" id="home">
     <div class="shadcn-container">
-      <div class="sbf-hero-banner">
+      <div class="sbf-hero-banner ac-anim-surface in-viewport">
         <img src="{{ asset('image/landing/hero-attire.jpg') }}" alt="Koleksi Busana Adat & Kebaya Galeri SBF Purwakarta" class="sbf-hero-bg-img" decoding="async" fetchpriority="high">
         <div class="sbf-hero-scrim" aria-hidden="true"></div>
+        <div class="ac-hero-grid" aria-hidden="true"></div>
+        <div class="ac-hero-beams" aria-hidden="true">
+          <span class="ac-beam ac-beam-1"></span>
+          <span class="ac-beam ac-beam-2"></span>
+        </div>
 
         <div class="sbf-hero-content">
-          <a href="#keunggulan" class="sbf-hero-pill">
+          <a href="#keunggulan" class="sbf-hero-pill ac-shimmer-pill">
             <span class="sbf-live-dot" aria-hidden="true"></span>
             <span>Galeri Sanggar Bunda Febri (SBF) &bull; Purwakarta</span>
           </a>
           <h1 class="sbf-hero-title">
             Sewa Busana Adat &amp; Kebaya<br>
-            Anggun di Setiap Momen
+            <span class="ac-text-highlight">Anggun di Setiap Momen</span>
           </h1>
           <p class="sbf-hero-subtitle">
             Reservasi busana tari Jaipong, kebaya wisuda, pengantin Sunda Siger, hingga beskap dengan stok unit real-time, steril uap, dan notifikasi WhatsApp otomatis.
@@ -81,8 +86,8 @@
         </div>
       </div>
 
-      <!-- Floating Search & Real-Time Availability Bar -->
-      <div class="sbf-search-dock">
+      <!-- Floating Search & Real-Time Availability Bar (CardSpotlight) -->
+      <div class="sbf-search-dock ac-spotlight" data-spotlight="true">
         <div class="sbf-search-dock-top">
           <div class="sbf-dock-tabs" id="heroQuickTabs">
             <button type="button" class="sbf-dock-tab active" data-tab="all" onclick="selectCatalogCategory('all', false)">Semua Koleksi</button>
@@ -159,8 +164,8 @@
     </div>
   </section>
 
-  <!-- ================= 4. KEUNGGULAN & ALUR SEWA (LEFT 01/02/03 + RIGHT PORTRAIT SHOWCASE) ================= -->
-  <section class="sbf-section sbf-section-tinted" id="keunggulan">
+  <!-- ================= 4. KEUNGGULAN & ALUR SEWA (ACETERNITY SPOTLIGHT + 3D CARD) ================= -->
+  <section class="sbf-section sbf-section-tinted ac-dot-section ac-reveal" id="keunggulan">
     <div class="shadcn-container">
       <div class="sbf-sec-center-head">
         <h2 class="sbf-sec-title">Sewa Busana Praktis &amp; Terjadwal Rapi</h2>
@@ -168,9 +173,9 @@
       </div>
 
       <div class="sbf-memories-grid">
-        <!-- Left: 3 Steps -->
+        <!-- Left: 3 Steps (Spotlight) -->
         <div class="sbf-steps-col">
-          <div class="sbf-step-item">
+          <div class="sbf-step-item ac-spotlight" data-spotlight="true">
             <span class="sbf-step-num">01</span>
             <div>
               <h3>Alokasi Unit Spesifik Anti-Bentrok</h3>
@@ -178,7 +183,7 @@
             </div>
           </div>
 
-          <div class="sbf-step-item">
+          <div class="sbf-step-item ac-spotlight" data-spotlight="true">
             <span class="sbf-step-num">02</span>
             <div>
               <h3>Akun Terverifikasi &amp; Notifikasi WhatsApp</h3>
@@ -186,7 +191,7 @@
             </div>
           </div>
 
-          <div class="sbf-step-item">
+          <div class="sbf-step-item ac-spotlight" data-spotlight="true">
             <span class="sbf-step-num">03</span>
             <div>
               <h3>Portal Pelanggan &amp; Fleksibel DP 25%</h3>
@@ -195,14 +200,16 @@
           </div>
 
           <div class="sbf-steps-cta">
-            <button type="button" class="sbf-btn-primary sbf-btn-lg" onclick="openBookingDialog()">Mulai Daftar &amp; Booking</button>
+            <button type="button" class="ac-moving-border ac-moving-lg" onclick="openBookingDialog()">
+              <span class="ac-moving-inner">Mulai Daftar &amp; Booking</span>
+            </button>
             <a href="{{ url('/login') }}" class="sbf-btn-outline sbf-btn-lg">Masuk Portal Pelanggan</a>
           </div>
         </div>
 
-        <!-- Right: Vertical Portrait Card + 3 Floating Highlight Badges -->
+        <!-- Right: 3D Tilt Portrait Card + 3 Floating Highlight Badges -->
         <div class="sbf-portrait-col">
-          <div class="sbf-portrait-frame">
+          <div class="sbf-portrait-frame ac-3d-card" id="portraitTiltCard">
             <img src="{{ asset('image/landing/showcase-vertical.jpg') }}" alt="Kebaya Brokat Emerald & Batik Galeri SBF" loading="lazy" decoding="async">
 
             <div class="sbf-float-pill sbf-float-1">
@@ -272,8 +279,8 @@
     </div>
   </section>
 
-  <!-- ================= 6. KATEGORI LAYANAN (4 FRAMED CARDS - MIRIP "LET'S GO ON AN ADVENTURE") ================= -->
-  <section class="sbf-section sbf-section-tinted" id="kategori-layanan">
+  <!-- ================= 6. KATEGORI LAYANAN (4 FRAMED CARDS + SPOTLIGHT) ================= -->
+  <section class="sbf-section sbf-section-tinted ac-dot-section ac-reveal" id="kategori-layanan">
     <div class="shadcn-container">
       <div class="sbf-sec-center-head">
         <h2 class="sbf-sec-title">Pilihan Kategori Busana Galeri SBF</h2>
@@ -281,7 +288,7 @@
       </div>
 
       <div class="sbf-category-showcase-grid">
-        <button type="button" class="sbf-cat-stamp-card" onclick="selectCatalogCategory('kebaya', true)">
+        <button type="button" class="sbf-cat-stamp-card ac-spotlight" data-spotlight="true" onclick="selectCatalogCategory('kebaya', true)">
           <span class="sbf-stamp-badge" aria-hidden="true">✓</span>
           <div class="sbf-stamp-img-wrap">
             <img src="{{ asset('image/landing/cat-kebaya.jpg') }}" alt="Kebaya Modern & Wisuda" loading="lazy" decoding="async">
@@ -290,7 +297,7 @@
           <span>Brokat Emerald &bull; Modern</span>
         </button>
 
-        <button type="button" class="sbf-cat-stamp-card" onclick="selectCatalogCategory('tari', true)">
+        <button type="button" class="sbf-cat-stamp-card ac-spotlight" data-spotlight="true" onclick="selectCatalogCategory('tari', true)">
           <span class="sbf-stamp-badge" aria-hidden="true">✓</span>
           <div class="sbf-stamp-img-wrap">
             <img src="{{ asset('image/landing/cat-tari.jpg') }}" alt="Busana Tari Tradisional" loading="lazy" decoding="async">
@@ -299,7 +306,7 @@
           <span>Jaipong &bull; Merak &bull; Pentas</span>
         </button>
 
-        <button type="button" class="sbf-cat-stamp-card" onclick="selectCatalogCategory('pengantin', true)">
+        <button type="button" class="sbf-cat-stamp-card ac-spotlight" data-spotlight="true" onclick="selectCatalogCategory('pengantin', true)">
           <span class="sbf-stamp-badge" aria-hidden="true">✓</span>
           <div class="sbf-stamp-img-wrap">
             <img src="{{ asset('image/landing/cat-pengantin.jpg') }}" alt="Pengantin Adat Sunda" loading="lazy" decoding="async">
@@ -308,7 +315,7 @@
           <span>Siger &bull; Beskap &bull; Gaun</span>
         </button>
 
-        <button type="button" class="sbf-cat-stamp-card" onclick="selectCatalogCategory('aksesoris', true)">
+        <button type="button" class="sbf-cat-stamp-card ac-spotlight" data-spotlight="true" onclick="selectCatalogCategory('aksesoris', true)">
           <span class="sbf-stamp-badge" aria-hidden="true">✓</span>
           <div class="sbf-stamp-img-wrap">
             <img src="{{ asset('image/landing/cat-aksesoris.jpg') }}" alt="Aksesoris Siger & Pelengkap" loading="lazy" decoding="async">
@@ -320,29 +327,36 @@
     </div>
   </section>
 
-  <!-- ================= 7. WIDE BOOKING CTA BANNER + SIMULASI DP ================= -->
-  <section class="sbf-section" id="simulasi-dp">
+  <!-- ================= 7. WIDE BOOKING CTA BANNER (METEORS + SPOTLIGHT SIMULATOR) ================= -->
+  <section class="sbf-section ac-reveal" id="simulasi-dp">
     <div class="shadcn-container">
       <div class="sbf-wide-cta-head">
         <div>
           <h2 class="sbf-sec-title">Booking Sekarang &amp; Atur Jadwal Anda!</h2>
           <p class="sbf-sec-sub">Simulasikan estimasi uang muka (DP 25%) sebelum membuat pesanan</p>
         </div>
-        <button type="button" class="sbf-btn-primary sbf-btn-lg" onclick="openBookingDialog()">Booking Sekarang</button>
+        <button type="button" class="ac-moving-border ac-moving-lg" onclick="openBookingDialog()">
+          <span class="ac-moving-inner">Booking Sekarang</span>
+        </button>
       </div>
 
-      <div class="sbf-wide-banner-card">
+      <div class="sbf-wide-banner-card ac-anim-surface">
         <img src="{{ asset('image/landing/banner-galeri.jpg') }}" alt="Galeri Fitting & Koleksi Kain Batik Sanggara" class="sbf-wide-banner-img" loading="lazy" decoding="async">
         <div class="sbf-wide-banner-overlay" aria-hidden="true"></div>
+        <div class="ac-meteors-layer" aria-hidden="true">
+          <span class="ac-meteor"></span>
+          <span class="ac-meteor"></span>
+          <span class="ac-meteor"></span>
+        </div>
 
         <div class="sbf-wide-banner-inner">
           <div class="sbf-wide-banner-copy">
-            <span class="sbf-hero-pill">Simulasi Biaya &amp; Jadwal Galeri</span>
+            <span class="sbf-hero-pill ac-shimmer-pill">Simulasi Biaya &amp; Jadwal Galeri</span>
             <h3>Kunci Unit Favorit Cukup DP 25%</h3>
             <p>Pelunasan sisa 75% dilakukan saat pengambilan barang di Galeri SBF Purwakarta (buka setiap hari 08.00 – 20.00 WIB).</p>
           </div>
 
-          <div class="sbf-calc-glass-box">
+          <div class="sbf-calc-glass-box ac-spotlight" data-spotlight="true">
             <label for="bentoCalcSelect" class="sbf-calc-label">Pilih Koleksi untuk Simulasi:</label>
             <select id="bentoCalcSelect" class="sbf-calc-select">
               <option value="150000" selected>Busana Tari Jaipong (Rp 150.000)</option>
@@ -366,60 +380,70 @@
     </div>
   </section>
 
-  <!-- ================= 8. FAQ SYARAT SEWA & LOKASI GALERI PURWAKARTA ================= -->
-  <section class="sbf-section sbf-section-tinted" id="lokasi">
+  <!-- ================= 8. TRACING BEAM FAQ & SPOTLIGHT LOKASI GALERI PURWAKARTA ================= -->
+  <section class="sbf-section sbf-section-tinted ac-dot-section ac-reveal" id="lokasi">
     <div class="shadcn-container">
       <div class="sbf-faq-location-grid" id="faq">
-        <!-- Left: FAQ -->
+        <!-- Left: Tracing Beam FAQ -->
         <div>
           <span class="sbf-eyebrow">Syarat &amp; Tanya Jawab</span>
           <h2 class="sbf-sec-title" style="margin-bottom: 16px;">Pertanyaan yang Sering Diajukan</h2>
 
-          <div class="shadcn-accordion-list">
-            <div class="shadcn-accordion-item open">
-              <button type="button" class="shadcn-accordion-trigger">
-                <span>Bagaimana aturan jadwal Ambil (H-1) &amp; Kembali (H+1)?</span>
-                <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-              <div class="shadcn-accordion-content">
-                Sewa dihitung per 1 hari pemakaian. Pengambilan dimulai H-1 pukul 10.00 WIB dan pengembalian maksimal H+1 pukul 18.00 WIB tanpa biaya sewa hari tambahan.
-              </div>
+          <div class="ac-tracing-beam-wrap">
+            <div class="ac-tracing-beam-track" aria-hidden="true">
+              <div class="ac-tracing-beam-progress" id="faqTracingProgress"></div>
             </div>
 
-            <div class="shadcn-accordion-item">
-              <button type="button" class="shadcn-accordion-trigger">
-                <span>Apakah bisa membayar DP 25% terlebih dahulu?</span>
-                <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-              <div class="shadcn-accordion-content">
-                Ya! Cukup bayar DP minimal 25% untuk mengunci unit. Pelunasan sisa 75% dibayarkan saat mengambil busana di kasir Galeri SBF.
+            <div class="shadcn-accordion-list">
+              <div class="shadcn-accordion-item open">
+                <span class="ac-beam-node" aria-hidden="true"></span>
+                <button type="button" class="shadcn-accordion-trigger">
+                  <span>Bagaimana aturan jadwal Ambil (H-1) &amp; Kembali (H+1)?</span>
+                  <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="shadcn-accordion-content">
+                  Sewa dihitung per 1 hari pemakaian. Pengambilan dimulai H-1 pukul 10.00 WIB dan pengembalian maksimal H+1 pukul 18.00 WIB tanpa biaya sewa hari tambahan.
+                </div>
               </div>
-            </div>
 
-            <div class="shadcn-accordion-item">
-              <button type="button" class="shadcn-accordion-trigger">
-                <span>Apakah busana harus dicuci sebelum dikembalikan?</span>
-                <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-              <div class="shadcn-accordion-content">
-                Tidak perlu dicuci sendiri karena bahan brokat, sutra, dan bordir prada membutuhkan perawatan uap khusus oleh tim laundry Galeri SBF.
+              <div class="shadcn-accordion-item">
+                <span class="ac-beam-node" aria-hidden="true"></span>
+                <button type="button" class="shadcn-accordion-trigger">
+                  <span>Apakah bisa membayar DP 25% terlebih dahulu?</span>
+                  <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="shadcn-accordion-content">
+                  Ya! Cukup bayar DP minimal 25% untuk mengunci unit. Pelunasan sisa 75% dibayarkan saat mengambil busana di kasir Galeri SBF.
+                </div>
               </div>
-            </div>
 
-            <div class="shadcn-accordion-item">
-              <button type="button" class="shadcn-accordion-trigger">
-                <span>Bisakah fitting ukuran &amp; multi-booking di tanggal sama?</span>
-                <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-              </button>
-              <div class="shadcn-accordion-content">
-                Bisa. Galeri SBF menyediakan ruang fitting privat ber-AC dan mendukung pemesanan beberapa busana sekaligus selama unit fisik tersedia pada tanggal tersebut.
+              <div class="shadcn-accordion-item">
+                <span class="ac-beam-node" aria-hidden="true"></span>
+                <button type="button" class="shadcn-accordion-trigger">
+                  <span>Apakah busana harus dicuci sebelum dikembalikan?</span>
+                  <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="shadcn-accordion-content">
+                  Tidak perlu dicuci sendiri karena bahan brokat, sutra, dan bordir prada membutuhkan perawatan uap khusus oleh tim laundry Galeri SBF.
+                </div>
+              </div>
+
+              <div class="shadcn-accordion-item">
+                <span class="ac-beam-node" aria-hidden="true"></span>
+                <button type="button" class="shadcn-accordion-trigger">
+                  <span>Bisakah fitting ukuran &amp; multi-booking di tanggal sama?</span>
+                  <svg class="accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="shadcn-accordion-content">
+                  Bisa. Galeri SBF menyediakan ruang fitting privat ber-AC dan mendukung pemesanan beberapa busana sekaligus selama unit fisik tersedia pada tanggal tersebut.
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Right: Lokasi Galeri SBF -->
-        <div class="sbf-location-box">
+        <!-- Right: Lokasi Galeri SBF (Spotlight) -->
+        <div class="sbf-location-box ac-spotlight" data-spotlight="true">
           <span class="sbf-eyebrow">Lokasi Galeri Fisik</span>
           <h3>Galeri Sanggar Bunda Febri (SBF)</h3>
           <p class="sbf-loc-addr">

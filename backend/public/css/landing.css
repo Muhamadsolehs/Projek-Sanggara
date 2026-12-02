@@ -1590,3 +1590,318 @@ body.sbf-landing-body {
     padding: 24px 18px;
   }
 }
+
+/* ==========================================================================
+   12. ACETERNITY UI ELEMENTS (OPTIMIZED & THEME-CONSISTENT)
+   Glass Header, Shimmer Pill, Text Highlight, Moving Border CTA, Hero Beams,
+   Dot Pattern, CardSpotlight, 3D Card Tilt, Meteors & Tracing Beam FAQ
+   ========================================================================== */
+
+/* 12.1 Floating Glass Navbar */
+.ac-glass-header {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+
+.ac-glass-header.is-scrolled {
+  border-bottom-color: rgba(16, 185, 129, 0.28);
+}
+
+/* 12.2 Moving Border Pill Button */
+.ac-moving-border {
+  position: relative;
+  display: inline-flex;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #10b981, #059669, #34d399, #047857);
+  background-size: 220% 220%;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+  box-shadow: 0 6px 18px -6px rgba(5, 150, 105, 0.45);
+}
+
+.ac-moving-border:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -6px rgba(5, 150, 105, 0.6);
+  animation: acBorderFlow 2.2s linear infinite;
+}
+
+.ac-moving-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 35px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ac-moving-lg .ac-moving-inner {
+  height: 41px;
+  padding: 0 22px;
+  font-size: 13.5px;
+}
+
+@keyframes acBorderFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* 12.3 Hero Architectural Grid, Beams, Shimmer Pill & Text Highlight */
+.ac-hero-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 35%, transparent 100%);
+  pointer-events: none;
+}
+
+.ac-hero-beams {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ac-beam {
+  position: absolute;
+  top: -120px;
+  width: 2px;
+  height: 150px;
+  background: linear-gradient(180deg, transparent 0%, rgba(167, 243, 208, 0.85) 65%, #ffffff 100%);
+  opacity: 0;
+  animation: acBeamDrop 7s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.ac-beam-1 { left: 22%; animation-delay: 0.4s; }
+.ac-beam-2 { left: 76%; animation-delay: 3.4s; }
+
+.ac-anim-surface.in-viewport .ac-beam,
+.ac-anim-surface.in-viewport .ac-shimmer-pill::after,
+.ac-anim-surface.in-viewport .ac-meteor {
+  animation-play-state: running;
+}
+
+@keyframes acBeamDrop {
+  0% { transform: translateY(0); opacity: 0; }
+  18% { opacity: 0.75; }
+  75% { opacity: 0.35; }
+  100% { transform: translateY(460px); opacity: 0; }
+}
+
+.ac-shimmer-pill {
+  position: relative;
+  overflow: hidden;
+}
+
+.ac-shimmer-pill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -110%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: acPillShimmer 4.5s ease-in-out infinite;
+}
+
+@keyframes acPillShimmer {
+  0% { left: -110%; }
+  45%, 100% { left: 140%; }
+}
+
+.ac-text-highlight {
+  display: inline-block;
+  padding: 2px 14px 4px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.32) 0%, rgba(5, 150, 105, 0.44) 100%);
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  color: #ecfdf5;
+}
+
+/* 12.4 Dot Grid Pattern for Tinted Sections */
+.ac-dot-section {
+  position: relative;
+  background-image: radial-gradient(rgba(5, 150, 105, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* 12.5 CardSpotlight Surface (Single rAF pointer glow) */
+.ac-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.ac-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(16, 185, 129, 0.13),
+    transparent 72%
+  );
+}
+
+.ac-spotlight:hover::before {
+  opacity: 1;
+}
+
+.sbf-step-item.ac-spotlight {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sbf-step-item.ac-spotlight:hover {
+  border-color: var(--emerald-border);
+  box-shadow: var(--shadow-card);
+}
+
+/* 12.6 3D Portrait Tilt */
+.ac-3d-card {
+  transform-style: preserve-3d;
+  transition: transform 0.2s ease-out;
+  will-change: transform;
+}
+
+/* 12.7 Subtle Meteors Inside Wide Simulator Banner */
+.ac-meteors-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ac-meteor {
+  position: absolute;
+  top: -20px;
+  width: 90px;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.8), transparent);
+  transform: rotate(215deg);
+  opacity: 0;
+  animation: acMeteorFall 5.2s linear infinite;
+  animation-play-state: paused;
+}
+
+.ac-meteor:nth-child(1) { left: 18%; animation-delay: 0.3s; }
+.ac-meteor:nth-child(2) { left: 52%; animation-delay: 2.1s; }
+.ac-meteor:nth-child(3) { left: 82%; animation-delay: 3.7s; }
+
+@keyframes acMeteorFall {
+  0% { transform: translate(0, 0) rotate(215deg); opacity: 0; }
+  12% { opacity: 0.65; }
+  70% { opacity: 0.35; }
+  100% { transform: translate(-240px, 240px) rotate(215deg); opacity: 0; }
+}
+
+/* 12.8 Aceternity Tracing Beam FAQ */
+.ac-tracing-beam-wrap {
+  position: relative;
+  padding-left: 26px;
+}
+
+.ac-tracing-beam-track {
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.ac-tracing-beam-progress {
+  width: 100%;
+  height: 25%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  transition: height 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shadcn-accordion-item {
+  position: relative;
+}
+
+.ac-beam-node {
+  position: absolute;
+  left: -24px;
+  top: 18px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #cbd5e1;
+  transition: all 0.2s ease;
+  z-index: 2;
+}
+
+.shadcn-accordion-item.open .ac-beam-node {
+  border-color: var(--emerald-primary);
+  background: var(--emerald-primary);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
+}
+
+/* 12.9 Progressive Scroll Reveal */
+.ac-reveal {
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.ac-reveal.will-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.ac-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 600px) {
+  .ac-tracing-beam-wrap {
+    padding-left: 20px;
+  }
+  .ac-tracing-beam-track {
+    left: 4px;
+  }
+  .ac-beam-node {
+    left: -20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-beam,
+  .ac-shimmer-pill::after,
+  .ac-meteor,
+  .ac-moving-border:hover {
+    animation: none !important;
+  }
+  .ac-reveal.will-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
