@@ -357,6 +357,66 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $overlapRes->assertStatus(409);
     }
 
+    public function test_customer_portal_page_and_status_return_tracking_history_and_payments(): void
+    {
+        $this->get('/pelanggan')->assertStatus(200)->assertSee('Portal Pelanggan');
+
+        Http::fake([
+            'https://graph.facebook.com/*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => '6281234560008', 'wa_id' => '6281234560008']],
+                'messages' => [['id' => 'wamid.TEST_PORTAL_1', 'message_status' => 'accepted']],
+            ], 200),
+        ]);
+
+        WaVerification::create([
+            'no_wa' => '6281234560008',
+            'kode_otp_hash' => Hash::make('998877'),
+            'mode' => 'register',
+            'nama_pelanggan' => 'Customer Portal',
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $verifyRes = $this->postJson('/api/public/customer/verify-otp', [
+            'no_wa' => '081234560008',
+            'otp' => '998877',
+            'wa_notif_enabled' => true,
+        ])->assertStatus(200);
+
+        $token = $verifyRes->json('data.customer_token');
+        $custId = $verifyRes->json('data.customer.id_pelanggan');
+        [$produk, $unit] = $this->seedProductAndUnit();
+
+        // Kasir checkout -> records booking + PembayaranTransaksi (DP 25%)
+        $this->postJson('/api/kasir/checkout', [
+            'id_pelanggan' => $custId,
+            'tgl_ambil' => '2026-12-28',
+            'tgl_pakai' => '2026-12-29',
+            'opsi_pembayaran' => 'dp',
+            'metode_bayar' => 'QRIS',
+            'items' => [
+                ['id_produk' => $produk->id_produk, 'id_unit' => $unit->id_unit, 'jumlah' => 1],
+            ],
+        ])->assertStatus(200);
+
+        $statusRes = $this->withHeader('X-Customer-Token', $token)->getJson('/api/public/customer/status');
+        $statusRes->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.summary.total_pesanan', 1)
+            ->assertJsonPath('data.summary.pesanan_aktif', 1)
+            ->assertJsonPath('data.summary.total_terbayar', 37500)
+            ->assertJsonPath('data.summary.sisa_tagihan', 112500)
+            ->assertJsonPath('data.bookings.0.sumber', 'Kasir')
+            ->assertJsonPath('data.bookings.0.tracking.stage', 1)
+            ->assertJsonPath('data.payments.0.metode_bayar', 'QRIS');
+
+        $prefRes = $this->withHeader('X-Customer-Token', $token)->postJson('/api/public/customer/notif-preference', [
+            'wa_notif_enabled' => false,
+        ]);
+        $prefRes->assertStatus(200)->assertJsonPath('data.customer.wa_notif_enabled', false);
+    }
+
     private function seedProductAndUnit(): array
     {
         $kat = Kategori::create(['nama_kategori' => 'Kebaya', 'slug' => 'kebaya']);

@@ -9,9 +9,12 @@ use App\Http\Controllers\AuthController;
 |--------------------------------------------------------------------------
 */
 
-// Halaman Utama: Landing Page SANGGARA
+// Halaman Utama: Landing Page & Portal Pelanggan SANGGARA
 Route::get('/', function () { return view('landing'); })->name('home');
 Route::get('/landing', function () { return view('landing'); });
+Route::get('/pelanggan', function () { return view('portal-pelanggan'); })->name('portal-pelanggan');
+Route::get('/portal-pelanggan', function () { return redirect()->route('portal-pelanggan'); });
+Route::get('/customer', function () { return redirect()->route('portal-pelanggan'); });
 
 // Halaman Login & Otentikasi Admin/Kasir
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');

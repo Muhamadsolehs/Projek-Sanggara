@@ -251,7 +251,7 @@ class PublicBookingController extends Controller
     }
 
     /**
-     * Cek sesi customer terverifikasi beserta riwayat booking online & log notifikasi WA.
+     * Cek sesi customer terverifikasi beserta riwayat booking, pembayaran, tracking & log notifikasi WA.
      */
     public function customerStatus(Request $request)
     {
@@ -263,38 +263,265 @@ class PublicBookingController extends Controller
             ], 401);
         }
 
-        $recentBookings = Booking::with('details.produk')
+        $today = now()->startOfDay();
+        $tomorrow = (clone $today)->addDay();
+
+        $allBookings = Booking::with(['details.produk', 'details.unit', 'pembayaran'])
             ->where('id_pelanggan', $pelanggan->id_pelanggan)
             ->orderByDesc('id_booking')
-            ->limit(5)
-            ->get()
-            ->map(function ($b) {
-                $items = $b->details->map(fn ($d) => $d->produk?->nama_produk ?: 'Busana')->implode(', ');
+            ->get();
+
+        $paymentRows = [];
+        $totalTagihanSemua = 0.0;
+        $totalTerbayarSemua = 0.0;
+        $totalSisaSemua = 0.0;
+        $totalDendaSemua = 0.0;
+        $activeCount = 0;
+
+        $bookingsPayload = $allBookings->map(function ($b) use (
+            $today,
+            $tomorrow,
+            &$paymentRows,
+            &$totalTagihanSemua,
+            &$totalTerbayarSemua,
+            &$totalSisaSemua,
+            &$totalDendaSemua,
+            &$activeCount
+        ) {
+            $statusSewa = strtolower((string)$b->status_sewa);
+            $statusBayar = strtoupper((string)($b->status_pembayaran ?: 'DP'));
+            $isCancelled = $statusSewa === 'dibatalkan';
+            $isReturned = in_array($statusSewa, ['selesai', 'kembali'], true);
+
+            if (in_array($statusSewa, ['booking', 'diambil'], true)) {
+                $activeCount++;
+            }
+
+            $tglAmbil = $b->tgl_ambil ? Carbon::parse($b->tgl_ambil)->startOfDay() : null;
+            $tglPakai = $b->tgl_pakai ? Carbon::parse($b->tgl_pakai)->startOfDay() : null;
+            $tglKembali = $b->tgl_kembali_rencana ? Carbon::parse($b->tgl_kembali_rencana)->startOfDay() : null;
+
+            $isOverdue = false;
+            $daysOverdue = 0;
+            if ($statusSewa === 'diambil' && $tglKembali && $today->gt($tglKembali)) {
+                $isOverdue = true;
+                $daysOverdue = (int)$today->diffInDays($tglKembali);
+            }
+
+            $nominalBarang = (float)($b->subtotal_produk ?: $b->total_tagihan);
+            $dendaTelat = (float)$b->denda_keterlambatan;
+            if ($isOverdue && $dendaTelat <= 0) {
+                $dendaTelat = round($nominalBarang * 0.20);
+            }
+            $dendaKerusakan = (float)$b->denda_kerusakan;
+            $dendaKehilangan = (float)$b->denda_kehilangan;
+            $totalDenda = $dendaTelat + $dendaKerusakan + $dendaKehilangan;
+
+            $paidRental = (float)$b->pembayaran
+                ->filter(fn ($p) => strtoupper((string)$p->jenis_pembayaran) !== 'DENDA')
+                ->sum('jumlah_bayar');
+
+            if ($paidRental <= 0 && $statusBayar === 'LUNAS' && !$isCancelled) {
+                $paidRental = (float)$b->total_tagihan;
+            }
+
+            $paidDenda = (float)$b->pembayaran
+                ->filter(fn ($p) => strtoupper((string)$p->jenis_pembayaran) === 'DENDA')
+                ->sum('jumlah_bayar');
+
+            $sisaTagihan = ($isCancelled || $statusBayar === 'LUNAS')
+                ? 0.0
+                : max(0.0, (float)$b->total_tagihan - $paidRental);
+            $sisaDenda = $isCancelled ? 0.0 : max(0.0, $totalDenda - $paidDenda);
+
+            if (!$isCancelled) {
+                $totalTagihanSemua += (float)$b->total_tagihan + $totalDenda;
+                $totalTerbayarSemua += $paidRental + $paidDenda;
+                $totalSisaSemua += $sisaTagihan + $sisaDenda;
+                $totalDendaSemua += $totalDenda;
+            }
+
+            $itemsDetail = $b->details->map(function ($d) {
                 return [
+                    'nama_produk' => $d->produk?->nama_produk ?: 'Busana',
+                    'nama_unit' => $d->nama_unit ?: ($d->unit?->nama_unit ?: 'Unit 1'),
+                    'jumlah' => (int)($d->jumlah ?: 1),
+                    'harga_satuan' => (float)$d->harga_satuan,
+                    'subtotal' => (float)$d->subtotal,
+                    'kondisi_ambil' => $d->kondisi_ambil ?: 'Baik',
+                    'kondisi_kembali' => $d->kondisi_kembali,
+                ];
+            })->values();
+
+            $bookingPayments = $b->pembayaran->sortByDesc('id_pembayaran')->map(function ($p) use ($b, &$paymentRows) {
+                $row = [
+                    'id_pembayaran' => $p->id_pembayaran,
                     'id_booking' => $b->id_booking,
                     'no_booking' => $b->no_booking,
                     'no_nota' => $b->no_nota,
-                    'produk' => $items,
-                    'tgl_ambil' => $b->tgl_ambil?->format('Y-m-d'),
-                    'tgl_pakai' => $b->tgl_pakai?->format('Y-m-d'),
-                    'tgl_kembali_rencana' => $b->tgl_kembali_rencana?->format('Y-m-d'),
-                    'total_tagihan' => (float)$b->total_tagihan,
-                    'status_pembayaran' => $b->status_pembayaran,
-                    'status_sewa' => $b->status_sewa,
+                    'no_bukti_bayar' => $p->no_bukti_bayar,
+                    'tgl_bayar' => $p->tgl_bayar ? Carbon::parse($p->tgl_bayar)->format('Y-m-d H:i') : null,
+                    'jenis_pembayaran' => strtoupper((string)$p->jenis_pembayaran),
+                    'metode_bayar' => strtoupper((string)$p->metode_bayar),
+                    'jumlah_bayar' => (float)$p->jumlah_bayar,
+                    'keterangan' => $p->keterangan,
                 ];
-            });
+                $paymentRows[] = $row;
+                return $row;
+            })->values();
+
+            // Tentukan tahap tracking pesanan (1..4, atau 0 jika dibatalkan)
+            $trackingStage = 1;
+            $trackingLabel = 'Booking Tercatat';
+            $trackingDesc = 'Unit busana sudah dikunci untuk jadwal Anda.';
+            $scheduleBadge = 'Terjadwal';
+
+            if ($isCancelled) {
+                $trackingStage = 0;
+                $trackingLabel = 'Dibatalkan';
+                $trackingDesc = 'Pesanan sewa ini telah dibatalkan.';
+                $scheduleBadge = 'Dibatalkan';
+            } elseif ($isReturned) {
+                $trackingStage = 4;
+                $trackingLabel = 'Selesai & Dikembalikan';
+                $trackingDesc = $totalDenda > 0
+                    ? 'Busana sudah dikembalikan dengan catatan denda.'
+                    : 'Busana telah dikembalikan dengan kondisi baik.';
+                $scheduleBadge = 'Selesai';
+            } elseif ($statusSewa === 'diambil') {
+                $trackingStage = 3;
+                if ($isOverdue) {
+                    $trackingLabel = "Terlambat Kembali ({$daysOverdue} Hari)";
+                    $trackingDesc = 'Melewati batas pengembalian. Harap segera mengembalikan busana ke Galeri SBF.';
+                    $scheduleBadge = 'Overdue';
+                } elseif ($tglKembali && $today->equalTo($tglKembali)) {
+                    $trackingLabel = 'Jadwal Pengembalian Hari Ini';
+                    $trackingDesc = 'Mohon kembalikan busana hari ini maksimal pukul 18.00 WIB.';
+                    $scheduleBadge = 'Kembali Hari Ini';
+                } else {
+                    $trackingLabel = 'Sedang Disewa / Digunakan';
+                    $trackingDesc = 'Busana sudah diambil dan sedang dalam masa sewa.';
+                    $scheduleBadge = 'Sedang Disewa';
+                }
+            } else {
+                // Status 'booking'
+                if ($tglAmbil && $today->equalTo($tglAmbil)) {
+                    $trackingStage = 2;
+                    $trackingLabel = 'Siap Diambil Hari Ini';
+                    $trackingDesc = 'Silakan ambil busana Anda di Galeri SBF mulai pukul 10.00 WIB.';
+                    $scheduleBadge = 'Ambil Hari Ini';
+                } elseif ($tglAmbil && $tomorrow->equalTo($tglAmbil)) {
+                    $trackingStage = 2;
+                    $trackingLabel = 'Pengambilan Besok (H-1)';
+                    $trackingDesc = 'Persiapan pengambilan busana dijadwalkan besok.';
+                    $scheduleBadge = 'Ambil Besok';
+                } elseif ($tglAmbil && $today->gt($tglAmbil)) {
+                    $trackingStage = 2;
+                    $trackingLabel = 'Siap Diambil di Galeri';
+                    $trackingDesc = 'Tanggal pengambilan telah tiba. Silakan ambil busana di Galeri SBF.';
+                    $scheduleBadge = 'Menunggu Diambil';
+                } else {
+                    $trackingStage = 1;
+                    $trackingLabel = 'Booking Terkonfirmasi';
+                    $trackingDesc = 'Menunggu jadwal pengambilan pada ' . ($tglAmbil ? $tglAmbil->format('d M Y') : '-') . '.';
+                    $scheduleBadge = 'Menunggu Jadwal';
+                }
+            }
+
+            return [
+                'id_booking' => $b->id_booking,
+                'no_booking' => $b->no_booking,
+                'no_nota' => $b->no_nota,
+                'sumber' => str_starts_with((string)$b->no_nota, 'OL/') ? 'Online' : 'Kasir',
+                'produk' => $itemsDetail->pluck('nama_produk')->implode(', ') ?: 'Busana Sewa',
+                'items' => $itemsDetail,
+                'tgl_transaksi' => $b->tgl_transaksi ? Carbon::parse($b->tgl_transaksi)->format('Y-m-d H:i') : null,
+                'tgl_ambil' => $b->tgl_ambil?->format('Y-m-d'),
+                'tgl_pakai' => $b->tgl_pakai?->format('Y-m-d'),
+                'tgl_kembali_rencana' => $b->tgl_kembali_rencana?->format('Y-m-d'),
+                'tgl_kembali_aktual' => $b->tgl_kembali_aktual?->format('Y-m-d'),
+                'opsi_pembayaran' => strtolower((string)($b->opsi_pembayaran ?: 'dp')),
+                'subtotal_produk' => (float)$b->subtotal_produk,
+                'total_tagihan' => (float)$b->total_tagihan,
+                'total_dp' => (float)$b->total_dp,
+                'total_terbayar' => $paidRental,
+                'sisa_tagihan' => $sisaTagihan,
+                'denda_keterlambatan' => $dendaTelat,
+                'denda_kerusakan' => $dendaKerusakan,
+                'denda_kehilangan' => $dendaKehilangan,
+                'total_denda' => $totalDenda,
+                'sisa_denda' => $sisaDenda,
+                'keterangan_denda' => $b->keterangan_denda,
+                'metode_bayar_terakhir' => $b->metode_bayar_terakhir,
+                'status_pembayaran' => $statusBayar,
+                'status_sewa' => $statusSewa,
+                'catatan' => $b->catatan,
+                'payments' => $bookingPayments,
+                'tracking' => [
+                    'stage' => $trackingStage,
+                    'label' => $trackingLabel,
+                    'description' => $trackingDesc,
+                    'schedule_badge' => $scheduleBadge,
+                    'is_overdue' => $isOverdue,
+                    'days_overdue' => $daysOverdue,
+                    'is_cancelled' => $isCancelled,
+                ],
+            ];
+        })->values();
+
+        usort($paymentRows, fn ($a, $b) => ($b['id_pembayaran'] ?? 0) <=> ($a['id_pembayaran'] ?? 0));
 
         $recentLogs = WaNotificationLog::where('id_pelanggan', $pelanggan->id_pelanggan)
             ->orderByDesc('id')
-            ->limit(5)
-            ->get(['id', 'tipe', 'status_kirim', 'provider', 'created_at']);
+            ->limit(15)
+            ->get(['id', 'id_booking', 'tipe', 'status_kirim', 'provider', 'created_at']);
 
         return response()->json([
             'status' => 'success',
             'data' => [
                 'customer' => $this->formatCustomerPayload($pelanggan),
-                'bookings' => $recentBookings,
+                'summary' => [
+                    'total_pesanan' => $bookingsPayload->count(),
+                    'pesanan_aktif' => $activeCount,
+                    'total_tagihan' => $totalTagihanSemua,
+                    'total_terbayar' => $totalTerbayarSemua,
+                    'sisa_tagihan' => $totalSisaSemua,
+                    'total_denda' => $totalDendaSemua,
+                ],
+                'bookings' => $bookingsPayload,
+                'payments' => $paymentRows,
                 'wa_logs' => $recentLogs,
+            ],
+        ]);
+    }
+
+    /**
+     * Memperbarui preferensi notifikasi WhatsApp customer terverifikasi dari Portal Pelanggan.
+     */
+    public function updateCustomerNotifPreference(Request $request)
+    {
+        $pelanggan = $this->resolveVerifiedCustomer($request);
+        if (!$pelanggan) {
+            return response()->json([
+                'status' => 'unverified',
+                'message' => 'Sesi verifikasi WhatsApp belum aktif atau kedaluwarsa.',
+            ], 401);
+        }
+
+        $validated = $request->validate([
+            'wa_notif_enabled' => 'required|boolean',
+        ]);
+
+        $pelanggan->wa_notif_enabled = (bool)$validated['wa_notif_enabled'];
+        $pelanggan->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => $pelanggan->wa_notif_enabled
+                ? 'Notifikasi WhatsApp diaktifkan.'
+                : 'Notifikasi WhatsApp dinonaktifkan.',
+            'data' => [
+                'customer' => $this->formatCustomerPayload($pelanggan),
             ],
         ]);
     }

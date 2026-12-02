@@ -109,6 +109,7 @@ Route::post('/notifikasi/kirim-wa', [PublicBookingController::class, 'sendWaRemi
 Route::post('/public/customer/request-otp', [PublicBookingController::class, 'requestOtp']);
 Route::post('/public/customer/verify-otp', [PublicBookingController::class, 'verifyOtp']);
 Route::get('/public/customer/status', [PublicBookingController::class, 'customerStatus']);
+Route::post('/public/customer/notif-preference', [PublicBookingController::class, 'updateCustomerNotifPreference']);
 Route::post('/public/booking', [PublicBookingController::class, 'storeOnlineBooking']);
 
 // Meta WhatsApp Cloud API Webhook
