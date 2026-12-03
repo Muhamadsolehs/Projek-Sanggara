@@ -12,10 +12,10 @@
   overflow-x: hidden;
 }
 
-/* Left Brand Panel — Aceternity Spotlight & Meteors */
+/* Left Brand Panel — Bright Emerald Gradient, Spotlight & Meteors */
 .login-brand-panel {
   flex: 1.1;
-  background: linear-gradient(145deg, #09090b 0%, #0f172a 50%, #064e3b 100%);
+  background: linear-gradient(135deg, #34d399 0%, #10b981 38%, #059669 72%, #047857 100%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -33,8 +33,8 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.11) 1px, transparent 1px);
   background-size: 38px 38px;
   mask-image: radial-gradient(ellipse 80% 70% at 40% 50%, #000 55%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 40% 50%, #000 55%, transparent 100%);
@@ -49,8 +49,8 @@
   inset: 0;
   background: radial-gradient(
     460px circle at var(--spot-x) var(--spot-y),
-    rgba(16, 185, 129, 0.24),
-    rgba(56, 189, 248, 0.08) 45%,
+    rgba(255, 255, 255, 0.24),
+    rgba(167, 243, 208, 0.14) 45%,
     transparent 75%
   );
   pointer-events: none;
@@ -72,8 +72,8 @@
   width: 2px;
   height: 2px;
   border-radius: 9999px;
-  background: #6ee7b7;
-  box-shadow: 0 0 10px 1px rgba(110, 231, 183, 0.7);
+  background: #ffffff;
+  box-shadow: 0 0 10px 1px rgba(255, 255, 255, 0.75);
   transform: rotate(215deg);
   animation: loginMeteorFall linear infinite;
   opacity: 0;
@@ -86,7 +86,7 @@
   transform: translateY(-50%);
   width: 75px;
   height: 1px;
-  background: linear-gradient(90deg, rgba(110, 231, 183, 0.85), transparent);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.85), transparent);
 }
 
 .login-meteor:nth-child(1) { left: 22%; animation-duration: 4.1s; animation-delay: 0.3s; }
@@ -115,11 +115,11 @@
   border-radius: 9999px;
   font-size: 11.5px;
   font-weight: 700;
-  color: #a7f3d0;
+  color: #ffffff;
   margin-bottom: 22px;
-  background: linear-gradient(110deg, rgba(16, 185, 129, 0.16) 35%, rgba(52, 211, 153, 0.35) 50%, rgba(16, 185, 129, 0.16) 65%);
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.16) 35%, rgba(255, 255, 255, 0.34) 50%, rgba(255, 255, 255, 0.16) 65%);
   background-size: 200% 100%;
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   animation: loginShimmer 3.5s linear infinite;
 }
 
@@ -138,15 +138,15 @@
 }
 
 .brand-hero-title span {
-  background: linear-gradient(90deg, #34d399, #6ee7b7, #38bdf8);
+  background: linear-gradient(90deg, #ecfdf5 0%, #a7f3d0 50%, #ffffff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .brand-hero-subtitle {
   font-size: 14.5px;
-  font-weight: 400;
-  color: rgba(226, 232, 240, 0.8);
+  font-weight: 500;
+  color: rgba(236, 253, 245, 0.92);
   line-height: 1.65;
 }
 
