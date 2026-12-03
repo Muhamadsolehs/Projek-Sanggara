@@ -79,7 +79,7 @@
 
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
             <a href="{{ url('/?daftar=1') }}" style="font-size: 12.5px; font-weight: 600; color: #059669; text-decoration: none;">Daftar Akun Pelanggan Baru</a>
-            <a href="{{ url('/') }}" class="forgot-password-link" style="margin: 0;">&larr; Kembali ke Home</a>
+            <a href="{{ url('/') }}" class="forgot-password-link" style="margin: 0;">Kembali ke Home</a>
           </div>
 
           <button type="submit" class="btn btn-login">Masuk ke Sistem</button>
