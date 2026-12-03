@@ -8,6 +8,7 @@
   <title>Struk Pembayaran - Sanggara Bunda Febri</title>
   <link rel="stylesheet" href="{{ asset('css/global.css') }}">
   <link rel="stylesheet" href="{{ asset('css/nota.css') }}">
+  <style id="notaPrintPageStyle">@page { size: 80mm auto; margin: 2.5mm; }</style>
   <script src="{{ asset('js/global.js') }}" defer></script>
   <script src="{{ asset('js/api.js') }}" defer></script>
   <script src="{{ asset('js/firebase-config.js') }}" defer></script>
@@ -30,7 +31,7 @@
 
   <!-- Receipt Paper Section -->
   <div class="receipt-page-wrapper">
-    <div class="receipt-paper-card">
+    <div class="receipt-paper-card" id="receiptPaperCard" data-paper="80mm">
       <!-- Receipt Brand Header -->
       <div class="receipt-header">
         <div class="receipt-brand-name">Sanggar Bunda Febri</div>
@@ -193,7 +194,12 @@
 
     <!-- Action Buttons below paper -->
     <div class="receipt-actions-container" style="flex-wrap: wrap;">
-      <button type="button" class="btn-print-receipt" onclick="window.print()">
+      <select id="notaPaperSizeSelect" class="receipt-paper-size-select" onchange="setNotaPaperSize(this.value)" aria-label="Ukuran Kertas Nota">
+        <option value="80mm" selected>Kertas Nota 80mm (Standar)</option>
+        <option value="58mm">Kertas Nota 58mm (Mini Thermal)</option>
+      </select>
+
+      <button type="button" class="btn-print-receipt" onclick="printNotaReceipt()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
         <span>Cetak Struk SBF</span>
       </button>
@@ -219,7 +225,41 @@
     let activeViewType = null;
     let activeNotaBookingId = null;
 
+    function setNotaPaperSize(size) {
+      const normalized = size === '58mm' ? '58mm' : '80mm';
+      const card = document.getElementById('receiptPaperCard');
+      const select = document.getElementById('notaPaperSizeSelect');
+      const styleEl = document.getElementById('notaPrintPageStyle');
+
+      if (card) card.setAttribute('data-paper', normalized);
+      if (select && select.value !== normalized) select.value = normalized;
+      if (styleEl) {
+        styleEl.textContent = normalized === '58mm'
+          ? '@page { size: 58mm auto; margin: 2mm; }'
+          : '@page { size: 80mm auto; margin: 2.5mm; }';
+      }
+      try {
+        localStorage.setItem('sanggara_nota_paper_size', normalized);
+      } catch (e) {}
+    }
+
+    function printNotaReceipt() {
+      const select = document.getElementById('notaPaperSizeSelect');
+      setNotaPaperSize(select ? select.value : '80mm');
+      window.print();
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedSize = localStorage.getItem('sanggara_nota_paper_size');
+        if (savedSize === '58mm' || savedSize === '80mm') {
+          setNotaPaperSize(savedSize);
+        } else {
+          setNotaPaperSize('80mm');
+        }
+      } catch (e) {
+        setNotaPaperSize('80mm');
+      }
       const urlParams = new URLSearchParams(window.location.search);
       const bookingId = urlParams.get('id');
       activeViewType = (urlParams.get('type') || '').toLowerCase() || null;
