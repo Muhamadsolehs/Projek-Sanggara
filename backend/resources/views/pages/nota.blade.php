@@ -193,30 +193,34 @@
     </div>
 
     <!-- Action Buttons below paper -->
-    <div class="receipt-actions-container" style="flex-wrap: wrap;">
-      <select id="notaPaperSizeSelect" class="receipt-paper-size-select" onchange="setNotaPaperSize(this.value)" aria-label="Ukuran Kertas Nota">
-        <option value="80mm" selected>Kertas Nota 80mm (Standar)</option>
-        <option value="58mm">Kertas Nota 58mm (Mini Thermal)</option>
-      </select>
+    <div class="receipt-actions-container">
+      <div class="receipt-actions-row">
+        <select id="notaPaperSizeSelect" class="receipt-paper-size-select" onchange="setNotaPaperSize(this.value)" aria-label="Ukuran Kertas Nota">
+          <option value="80mm" selected>Kertas 80mm (Standar)</option>
+          <option value="58mm">Kertas 58mm (Mini)</option>
+        </select>
 
-      <button type="button" class="btn-print-receipt" onclick="printNotaReceipt()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
-        <span>Cetak Struk SBF</span>
-      </button>
+        <button type="button" class="btn-print-receipt" onclick="printNotaReceipt()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>Cetak Struk SBF</span>
+        </button>
+      </div>
 
-      <button type="button" id="btnKirimWaNota" class="btn-back-kasir" style="display: none; background: #ecfdf5; color: #15803d; border-color: #86efac;" onclick="kirimWaDariNota()">
-        <span>Kirim Notif WA Customer</span>
-      </button>
+      <div class="receipt-actions-row">
+        <button type="button" id="btnKirimWaNota" class="btn-back-kasir btn-wa-nota" style="display: none;" onclick="kirimWaDariNota()">
+          <span>Kirim Notif WA Customer</span>
+        </button>
 
-      <a href="#" id="btnSwitchReceiptType" class="btn-back-kasir" style="display: none; background: #ecfdf5; color: #065f46; border-color: #a7f3d0;">
-        <span id="btnSwitchReceiptLabel">Lihat Nota Lainnya</span>
-      </a>
+        <a href="#" id="btnSwitchReceiptType" class="btn-back-kasir btn-switch-nota" style="display: none;">
+          <span id="btnSwitchReceiptLabel">Lihat Nota Lainnya</span>
+        </a>
 
-      <a href="{{ url('/data-nota') }}" class="btn-back-kasir">
-        <span>Kembali</span>
-      </a>
+        <a href="{{ url('/data-nota') }}" class="btn-back-kasir btn-nota-back">
+          <span>Kembali</span>
+        </a>
+      </div>
 
-      <div id="notaWaStatusBox" style="display: none; flex-basis: 100%; max-width: 380px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; border: 1px solid #d1fae5; background: #ecfdf5; color: #065f46;"></div>
+      <div id="notaWaStatusBox" class="nota-wa-status-box" style="display: none;"></div>
     </div>
   </div>
 
