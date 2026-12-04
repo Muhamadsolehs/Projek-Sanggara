@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
+use App\Models\Pelanggan;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,5 +31,34 @@ class AppServiceProvider extends ServiceProvider
         if (is_dir(base_path('../pages'))) {
             View::addLocation(base_path('../pages'));
         }
+
+        RateLimiter::for('login', function (Request $request) {
+            $identifier = mb_strtolower(trim((string)($request->input('login') ?: $request->input('email') ?: 'guest')));
+
+            return [
+                Limit::perMinute(5)->by($request->ip() . '|' . $identifier),
+                Limit::perMinute(20)->by((string)$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('otp-request', function (Request $request) {
+            $normWa = Pelanggan::normalizeWaNumber((string)$request->input('no_wa', ''));
+            $key = $normWa !== '' ? $normWa : 'empty';
+
+            return [
+                Limit::perMinute(5)->by($request->ip() . '|' . $key),
+                Limit::perMinute(20)->by((string)$request->ip()),
+            ];
+        });
+
+        RateLimiter::for('otp-verify', function (Request $request) {
+            $normWa = Pelanggan::normalizeWaNumber((string)$request->input('no_wa', ''));
+            $key = $normWa !== '' ? $normWa : 'empty';
+
+            return [
+                Limit::perMinute(10)->by($request->ip() . '|' . $key),
+                Limit::perMinute(30)->by((string)$request->ip()),
+            ];
+        });
     }
 }

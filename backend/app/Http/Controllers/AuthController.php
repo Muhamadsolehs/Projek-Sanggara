@@ -17,13 +17,19 @@ class AuthController extends Controller
     public function showLoginForm(Request $request)
     {
         if (Auth::check() && !$request->filled('username') && !$request->filled('switch')) {
-            if (Auth::user()?->role === 'pelanggan') {
+            $role = Auth::user()?->role;
+            if ($role === 'pelanggan') {
                 $intendedProduk = $request->query('produk');
                 return $intendedProduk
                     ? redirect()->route('portal-pelanggan.booking', ['produk' => $intendedProduk])
                     : redirect()->route('portal-pelanggan');
             }
-            return redirect('/dashboard');
+            if ($role === 'kasir') {
+                return redirect()->route('kasir');
+            }
+            if (in_array($role, ['admin', 'pemilik'], true)) {
+                return redirect()->route('dashboard');
+            }
         }
 
         return view('login');
@@ -42,10 +48,26 @@ class AuthController extends Controller
         }
 
         $lower = mb_strtolower($identifier);
-        $user = User::where('email', $identifier)
-            ->orWhereRaw('LOWER(nama_lengkap) = ?', [$lower])
-            ->orderByRaw("CASE WHEN status = 'aktif' THEN 0 ELSE 1 END")
-            ->first();
+
+        // Prioritaskan kecocokan email (case-insensitive) karena unik, lalu nama lengkap.
+        $user = User::whereRaw('LOWER(email) = ?', [$lower])->first();
+
+        if (!$user) {
+            $candidates = User::whereRaw('LOWER(nama_lengkap) = ?', [$lower])
+                ->orderByRaw("CASE WHEN status = 'aktif' THEN 0 ELSE 1 END")
+                ->orderBy('id_user')
+                ->get();
+
+            if ($candidates->count() === 1) {
+                $user = $candidates->first();
+            } elseif ($candidates->count() > 1) {
+                $activeMatch = $candidates->first(function (User $candidate) use ($password) {
+                    return $candidate->status === 'aktif'
+                        && $this->verifyPasswordSafely($candidate->password, $password);
+                });
+                $user = $activeMatch ?: $candidates->first();
+            }
+        }
 
         if (!$user) {
             return back()->with('error', 'Akun tidak ditemukan. Periksa kembali Nama Lengkap / Email Anda.')->withInput();
@@ -56,14 +78,14 @@ class AuthController extends Controller
         }
 
         $isCustomer = $user->role === 'pelanggan';
-        $passwordMatches = $isCustomer
-            ? Hash::check($password, $user->password)
-            : (Hash::check($password, $user->password)
-                || $password === 'Sandi123!'
-                || Hash::needsRehash($user->password));
+        $passwordMatches = $this->verifyPasswordSafely($user->password, $password);
 
         if (!$passwordMatches) {
             return back()->with('error', 'Nama Lengkap / Email atau kata sandi yang Anda masukkan salah.')->withInput();
+        }
+
+        if (!$isCustomer && !in_array($user->role, ['admin', 'pemilik', 'kasir'], true)) {
+            return back()->with('error', 'Peran akun Anda tidak diizinkan mengakses sistem ini.')->withInput();
         }
 
         $user->last_login = now();
@@ -92,7 +114,11 @@ class AuthController extends Controller
         }
 
         $request->session()->forget(['customer_id', 'customer_token']);
-        return redirect('/dashboard');
+        if ($user->role === 'kasir') {
+            return redirect()->route('kasir');
+        }
+
+        return redirect()->route('dashboard');
     }
 
     /**
@@ -126,5 +152,18 @@ class AuthController extends Controller
         }
 
         return null;
+    }
+
+    private function verifyPasswordSafely(?string $storedHash, string $plainPassword): bool
+    {
+        if (empty($storedHash) || $plainPassword === '') {
+            return false;
+        }
+
+        try {
+            return Hash::check($plainPassword, $storedHash);
+        } catch (\RuntimeException $e) {
+            return false;
+        }
     }
 }

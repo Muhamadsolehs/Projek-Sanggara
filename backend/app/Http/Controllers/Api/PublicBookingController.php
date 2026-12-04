@@ -73,9 +73,25 @@ class PublicBookingController extends Controller
             ], 422);
         }
 
+        if ($rawPassword !== '' && $existingCustomer && $existingCustomer->id_user) {
+            $linkedUser = User::find($existingCustomer->id_user);
+            if ($linkedUser && in_array($linkedUser->role, ['admin', 'kasir', 'pemilik'], true)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Akun staf tidak dapat didaftarkan atau direset kata sandinya melalui OTP pelanggan.',
+                ], 403);
+            }
+        }
+
         $namaInput = trim((string)($validated['nama_pelanggan'] ?? ''));
         if ($mode === 'register' && $namaInput !== '') {
             $conflictUser = User::whereRaw('LOWER(nama_lengkap) = ?', [mb_strtolower($namaInput)])->first();
+            if ($conflictUser && in_array($conflictUser->role, ['admin', 'kasir', 'pemilik'], true)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nama lengkap ini tidak tersedia. Gunakan nama lengkap yang berbeda.',
+                ], 422);
+            }
             if ($conflictUser && (!$existingCustomer || (int)$existingCustomer->id_user !== (int)$conflictUser->id_user)) {
                 $conflictWa = Pelanggan::normalizeWaNumber($conflictUser->no_telepon);
                 if ($conflictWa !== $noWa) {
@@ -120,7 +136,7 @@ class PublicBookingController extends Controller
 
         $waResult = $this->waService->sendOtp($noWa, $otp, $nama);
 
-        $isDevPreview = !$waResult['sent'] && (app()->environment('local') || config('app.debug'));
+        $isDevPreview = !$waResult['sent'] && app()->environment(['local', 'testing']) && (bool)config('app.debug');
 
         $msg = 'Kode OTP 6 digit telah dikirim ke WhatsApp Anda.';
         if (!$waResult['sent']) {
@@ -273,15 +289,20 @@ class PublicBookingController extends Controller
                 $accountUser = User::where('email', $syntheticEmail)->first();
             }
 
-            if ($accountUser) {
+            if ($accountUser && in_array($accountUser->role, ['admin', 'kasir', 'pemilik'], true)) {
+                if (!empty($verif->password_hash)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Akun staf tidak dapat diubah kata sandi atau statusnya melalui OTP pelanggan.',
+                    ], 403);
+                }
+            } elseif ($accountUser) {
                 $accountUser->nama_lengkap = $pelanggan->nama_pelanggan;
                 $accountUser->no_telepon = $pelanggan->no_telepon;
                 if (!empty($verif->password_hash)) {
                     $accountUser->password = $verif->password_hash;
                 }
-                if ($accountUser->role !== 'admin' && $accountUser->role !== 'kasir' && $accountUser->role !== 'pemilik') {
-                    $accountUser->role = 'pelanggan';
-                }
+                $accountUser->role = 'pelanggan';
                 $accountUser->status = 'aktif';
                 $accountUser->save();
             } elseif (!empty($verif->password_hash)) {
@@ -295,7 +316,7 @@ class PublicBookingController extends Controller
                 ]);
             }
 
-            if ($accountUser && (int)$pelanggan->id_user !== (int)$accountUser->id_user) {
+            if ($accountUser && $accountUser->role === 'pelanggan' && (int)$pelanggan->id_user !== (int)$accountUser->id_user) {
                 $pelanggan->id_user = $accountUser->id_user;
                 $pelanggan->save();
             }

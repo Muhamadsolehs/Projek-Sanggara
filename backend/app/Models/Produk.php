@@ -37,10 +37,17 @@ class Produk extends Model
         if (empty($this->foto_produk)) {
             return null;
         }
-        if (str_starts_with($this->foto_produk, 'http://') || str_starts_with($this->foto_produk, 'https://') || str_starts_with($this->foto_produk, 'data:')) {
-            return $this->foto_produk;
+        $foto = trim((string)$this->foto_produk);
+        if (str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
+            return $foto;
         }
-        return '/' . ltrim($this->foto_produk, '/');
+        if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $foto)) {
+            return $foto;
+        }
+        if (preg_match('/^[A-Za-z0-9_\/.-]+\.(jpg|jpeg|png|webp)$/i', $foto) && !str_contains($foto, '..')) {
+            return '/' . ltrim($foto, '/');
+        }
+        return null;
     }
 
     protected function casts(): array

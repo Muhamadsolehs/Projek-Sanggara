@@ -115,7 +115,9 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $verifyOnlyRes->assertStatus(200)->assertJsonPath('data.wa_verified', true);
         $this->assertSame(0, Pelanggan::where('no_wa_normalized', '6281234560002')->count());
 
-        $storeRes = $this->postJson('/api/pelanggan', [
+        $kasir = User::where('email', 'kasir@test.local')->firstOrFail();
+
+        $storeRes = $this->actingAs($kasir)->postJson('/api/pelanggan', [
             'nama_pelanggan' => 'Pelanggan Kasir',
             'no_telepon' => '0812-3456-0002',
             'nama_kecamatan' => 'Kec. Purwakarta',
@@ -162,7 +164,9 @@ class WhatsAppAndBookingFlowTest extends TestCase
         ]);
         [$produk, $unit] = $this->seedProductAndUnit();
 
-        $checkoutRes = $this->postJson('/api/kasir/checkout', [
+        $kasir = User::where('email', 'kasir@test.local')->firstOrFail();
+
+        $checkoutRes = $this->actingAs($kasir)->postJson('/api/kasir/checkout', [
             'id_pelanggan' => $pelanggan->id_pelanggan,
             'tgl_ambil' => '2026-12-19',
             'tgl_pakai' => '2026-12-20',
@@ -238,7 +242,9 @@ class WhatsAppAndBookingFlowTest extends TestCase
             'subtotal' => 150000,
         ]);
 
-        $tplRes = $this->postJson('/api/notifikasi/kirim-wa', [
+        $kasir = User::where('email', 'kasir@test.local')->firstOrFail();
+
+        $tplRes = $this->actingAs($kasir)->postJson('/api/notifikasi/kirim-wa', [
             'id_booking' => $booking->id_booking,
             'tipe' => 'pengingat_jadwal',
         ]);
@@ -407,7 +413,8 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $this->get('/pelanggan/profil')->assertStatus(200)->assertSee('Profil &amp; Notif WA', false);
 
         // Kasir checkout -> records booking + PembayaranTransaksi (DP 25%)
-        $this->postJson('/api/kasir/checkout', [
+        $kasir = User::where('email', 'kasir@test.local')->firstOrFail();
+        $this->actingAs($kasir)->postJson('/api/kasir/checkout', [
             'id_pelanggan' => $custId,
             'tgl_ambil' => '2026-12-28',
             'tgl_pakai' => '2026-12-29',
@@ -417,6 +424,7 @@ class WhatsAppAndBookingFlowTest extends TestCase
                 ['id_produk' => $produk->id_produk, 'id_unit' => $unit->id_unit, 'jumlah' => 1],
             ],
         ])->assertStatus(200);
+        auth()->logout();
 
         $statusRes = $this->withHeader('X-Customer-Token', $token)->getJson('/api/public/customer/status');
         $statusRes->assertStatus(200)
@@ -518,7 +526,7 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $this->post('/login', [
             'login' => 'kasir@test.local',
             'password' => 'password',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/kasir');
     }
 
     private function seedProductAndUnit(): array

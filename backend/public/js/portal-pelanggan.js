@@ -861,7 +861,18 @@ async function ensurePortalCatalogInitialized(forceReload = false) {
   await loadPortalCatalogForDate();
 }
 
-async function loadPortalCatalogForDate() {
+async function loadPortalCatalogForDate(useInitialSsr = true) {
+  if (useInitialSsr && Array.isArray(window.PORTAL_INITIAL_PRODUCTS) && window.PORTAL_INITIAL_PRODUCTS.length > 0) {
+    portalCatalogProducts = window.PORTAL_INITIAL_PRODUCTS;
+    portalCatalogCategories = Array.isArray(window.PORTAL_INITIAL_CATEGORIES) ? window.PORTAL_INITIAL_CATEGORIES : [];
+    window.PORTAL_INITIAL_PRODUCTS = null;
+    portalCatalogLoaded = true;
+    populatePortalCategorySelect();
+    renderPortalCatalog();
+    populatePortalBookingProductSelect();
+    return;
+  }
+
   const tglPakai = document.getElementById('portalBookingTglPakai')?.value || '';
   const query = tglPakai ? `?tgl_pakai=${encodeURIComponent(tglPakai)}` : '';
 
@@ -1014,7 +1025,7 @@ function calculatePortalBookingPrice() {
 
 async function onPortalBookingDateChange() {
   updatePortalScheduleHint();
-  await loadPortalCatalogForDate();
+  await loadPortalCatalogForDate(false);
 }
 
 function showPortalBookingAlert(msg) {
@@ -1127,7 +1138,7 @@ async function submitPortalBooking(e) {
     if (wrap) wrap.style.display = 'none';
     if (succ) succ.style.display = 'block';
 
-    await Promise.all([loadCustomerPortal(), loadPortalCatalogForDate()]);
+    await Promise.all([loadCustomerPortal(), loadPortalCatalogForDate(false)]);
   } catch (err) {
     showPortalBookingAlert('Terjadi gangguan jaringan saat memproses booking.');
   } finally {

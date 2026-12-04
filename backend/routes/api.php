@@ -29,91 +29,105 @@ Route::get('/ping', function () {
     ]);
 });
 
-// Dashboard & Analytics
-Route::get('/dashboard', [DashboardController::class, 'index']);
-Route::get('/analisa/pelanggan', [KecamatanController::class, 'analisa']);
-
-// Data Nota Transaksi Kasir
-Route::get('/nota', [DataNotaController::class, 'index']);
-Route::get('/nota/{id}', [DataNotaController::class, 'show']);
-Route::post('/nota/bayar', [DataNotaController::class, 'bayar']);
-
-// Kasir (POS) & Booking Kalender
+// Endpoint Publik (Katalog Landing/Portal Pelanggan, Referensi Wilayah, Portal Pelanggan, & Webhook)
 Route::get('/kasir/produk', [KasirController::class, 'getProduk']);
-Route::get('/kasir/booked-dates', [KasirController::class, 'getBookedDates']);
-Route::get('/booking/kalender', [KasirController::class, 'getBookedDates']);
-Route::post('/kasir/checkout', [KasirController::class, 'checkout']);
-
-// Booking & Pesanan Tabel
-Route::get('/booking', [BookingController::class, 'index']);
-Route::get('/booking/{id}', [BookingController::class, 'show']);
-Route::put('/booking/{id}', [BookingController::class, 'update']);
-Route::post('/booking/{id}', [BookingController::class, 'update']);
-Route::post('/booking/{id}/kembali', [BookingController::class, 'kembalikan']);
-Route::delete('/booking/{id}', [BookingController::class, 'destroy']);
-Route::get('/pesanan', [BookingController::class, 'pesanan']);
-
-// Unit Produk / Barang
-Route::get('/units', [ProdukController::class, 'getAllUnits']);
-Route::get('/produk/{id}/units', [ProdukController::class, 'getUnits']);
-Route::post('/produk/{id}/units', [ProdukController::class, 'storeUnit']);
-Route::put('/units/{id}', [ProdukController::class, 'updateUnit']);
-Route::post('/units/{id}', [ProdukController::class, 'updateUnit']);
-Route::delete('/units/{id}', [ProdukController::class, 'destroyUnit']);
-
-// Master Data: Produk, Pelanggan, Kategori, Kecamatan
+Route::get('/kategori', [KategoriController::class, 'index']);
 Route::get('/kecamatan', [KecamatanController::class, 'index']);
 Route::get('/regions/districts', [RegionController::class, 'getDistricts']);
 Route::get('/regions/villages/{districtId}', [RegionController::class, 'getVillages']);
-Route::get('/produk', [ProdukController::class, 'index']);
-Route::post('/produk', [ProdukController::class, 'store']);
-Route::get('/produk/{id}', [ProdukController::class, 'show']);
-Route::put('/produk/{id}', [ProdukController::class, 'update']);
-Route::post('/produk/{id}', [ProdukController::class, 'update']); // fallback for multipart/form
-Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
-Route::get('/pelanggan', [PelangganController::class, 'index']);
-Route::get('/pelanggan/{id}', [PelangganController::class, 'show']);
-Route::post('/pelanggan', [PelangganController::class, 'store']);
-Route::put('/pelanggan/{id}', [PelangganController::class, 'update']);
-Route::post('/pelanggan/{id}', [PelangganController::class, 'update']); // fallback
-Route::delete('/pelanggan/{id}', [PelangganController::class, 'destroy']);
-Route::get('/kategori', [KategoriController::class, 'index']);
-Route::get('/kategori/{id}', [KategoriController::class, 'show']);
-Route::post('/kategori', [KategoriController::class, 'store']);
-Route::put('/kategori/{id}', [KategoriController::class, 'update']);
-Route::post('/kategori/{id}', [KategoriController::class, 'update']); // fallback
-Route::delete('/kategori/{id}', [KategoriController::class, 'destroy']);
 
-// Laporan Keuangan
-Route::get('/laporan/pemasukan', [LaporanController::class, 'pemasukan']);
-Route::get('/laporan/pemasukan/{id}', [LaporanController::class, 'showPemasukan']);
-Route::post('/laporan/pemasukan', [LaporanController::class, 'storePemasukan']);
-Route::put('/laporan/pemasukan/{id}', [LaporanController::class, 'updatePemasukan']);
-Route::post('/laporan/pemasukan/{id}', [LaporanController::class, 'updatePemasukan']); // fallback
-Route::delete('/laporan/pemasukan/{id}', [LaporanController::class, 'destroyPemasukan']);
-Route::get('/laporan/pengeluaran', [LaporanController::class, 'pengeluaran']);
-Route::get('/laporan/pengeluaran/{id}', [LaporanController::class, 'showPengeluaran']);
-Route::post('/laporan/pengeluaran', [LaporanController::class, 'storePengeluaran']);
-Route::put('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']);
-Route::post('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']); // fallback
-Route::delete('/laporan/pengeluaran/{id}', [LaporanController::class, 'destroyPengeluaran']);
-
-// Notifikasi Firebase & Jadwal Pengambilan / Pengembalian
-Route::get('/notifikasi/jadwal', [NotifikasiController::class, 'getJadwalNotifikasi']);
-Route::post('/notifikasi/save-token', [NotifikasiController::class, 'saveToken']);
-Route::post('/notifikasi/kirim', [NotifikasiController::class, 'kirimPushNotifikasi']);
-Route::post('/notifikasi/broadcast-hari-ini', [NotifikasiController::class, 'broadcastJadwalHariIni']);
-Route::post('/notifikasi/kirim-wa', [PublicBookingController::class, 'sendWaReminder']);
-
-// Portal Pelanggan & Booking Online Terverifikasi WhatsApp
-Route::post('/public/customer/request-otp', [PublicBookingController::class, 'requestOtp']);
-Route::post('/public/customer/verify-otp', [PublicBookingController::class, 'verifyOtp']);
+Route::post('/public/customer/request-otp', [PublicBookingController::class, 'requestOtp'])->middleware('throttle:otp-request');
+Route::post('/public/customer/verify-otp', [PublicBookingController::class, 'verifyOtp'])->middleware('throttle:otp-verify');
 Route::get('/public/customer/status', [PublicBookingController::class, 'customerStatus']);
 Route::post('/public/customer/notif-preference', [PublicBookingController::class, 'updateCustomerNotifPreference']);
 Route::post('/public/customer/session-sync', [PublicBookingController::class, 'syncCustomerSession']);
 Route::post('/public/customer/logout', [PublicBookingController::class, 'logoutCustomer']);
 Route::post('/public/booking', [PublicBookingController::class, 'storeOnlineBooking']);
 
-// Meta WhatsApp Cloud API Webhook
 Route::get('/webhook/whatsapp', [PublicBookingController::class, 'verifyWebhook']);
 Route::post('/webhook/whatsapp', [PublicBookingController::class, 'receiveWebhook']);
+
+// Endpoint Operasional (Kasir, Admin, & Pemilik)
+Route::middleware(['staff.role:admin,pemilik,kasir'])->group(function () {
+    // Data Nota Transaksi Kasir
+    Route::get('/nota', [DataNotaController::class, 'index']);
+    Route::get('/nota/{id}', [DataNotaController::class, 'show']);
+    Route::post('/nota/bayar', [DataNotaController::class, 'bayar']);
+
+    // Kasir (POS) & Booking Kalender
+    Route::get('/kasir/booked-dates', [KasirController::class, 'getBookedDates']);
+    Route::get('/booking/kalender', [KasirController::class, 'getBookedDates']);
+    Route::post('/kasir/checkout', [KasirController::class, 'checkout']);
+
+    // Booking & Pesanan Operasional
+    Route::get('/booking', [BookingController::class, 'index']);
+    Route::get('/booking/{id}', [BookingController::class, 'show']);
+    Route::put('/booking/{id}', [BookingController::class, 'update']);
+    Route::post('/booking/{id}', [BookingController::class, 'update']);
+    Route::post('/booking/{id}/kembali', [BookingController::class, 'kembalikan']);
+    Route::get('/pesanan', [BookingController::class, 'pesanan']);
+
+    // Cek Produk, Unit & Kategori (Read-only untuk Kasir)
+    Route::get('/units', [ProdukController::class, 'getAllUnits']);
+    Route::get('/produk/{id}/units', [ProdukController::class, 'getUnits']);
+    Route::get('/produk', [ProdukController::class, 'index']);
+    Route::get('/produk/{id}', [ProdukController::class, 'show']);
+    Route::get('/kategori/{id}', [KategoriController::class, 'show']);
+
+    // Pengelolaan Pelanggan (Kasir dapat lihat, tambah, & edit)
+    Route::get('/pelanggan', [PelangganController::class, 'index']);
+    Route::get('/pelanggan/{id}', [PelangganController::class, 'show']);
+    Route::post('/pelanggan', [PelangganController::class, 'store']);
+    Route::put('/pelanggan/{id}', [PelangganController::class, 'update']);
+    Route::post('/pelanggan/{id}', [PelangganController::class, 'update']); // fallback
+
+    // Notifikasi Jadwal & Kirim WA Operasional
+    Route::get('/notifikasi/jadwal', [NotifikasiController::class, 'getJadwalNotifikasi']);
+    Route::post('/notifikasi/save-token', [NotifikasiController::class, 'saveToken']);
+    Route::post('/notifikasi/kirim-wa', [PublicBookingController::class, 'sendWaReminder']);
+});
+
+// Endpoint Khusus Admin & Pemilik (Dashboard, Analisa, Kelola Produk/Unit/Kategori, Hapus Data, Laporan Keuangan, Broadcast FCM)
+Route::middleware(['staff.role:admin,pemilik'])->group(function () {
+    // Dashboard & Analytics
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/analisa/pelanggan', [KecamatanController::class, 'analisa']);
+
+    // Penghapusan Booking & Pelanggan
+    Route::delete('/booking/{id}', [BookingController::class, 'destroy']);
+    Route::delete('/pelanggan/{id}', [PelangganController::class, 'destroy']);
+
+    // Mutasi Unit, Produk, & Kategori
+    Route::post('/produk/{id}/units', [ProdukController::class, 'storeUnit']);
+    Route::put('/units/{id}', [ProdukController::class, 'updateUnit']);
+    Route::post('/units/{id}', [ProdukController::class, 'updateUnit']);
+    Route::delete('/units/{id}', [ProdukController::class, 'destroyUnit']);
+
+    Route::post('/produk', [ProdukController::class, 'store']);
+    Route::put('/produk/{id}', [ProdukController::class, 'update']);
+    Route::post('/produk/{id}', [ProdukController::class, 'update']); // fallback for multipart/form
+    Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
+
+    Route::post('/kategori', [KategoriController::class, 'store']);
+    Route::put('/kategori/{id}', [KategoriController::class, 'update']);
+    Route::post('/kategori/{id}', [KategoriController::class, 'update']); // fallback
+    Route::delete('/kategori/{id}', [KategoriController::class, 'destroy']);
+
+    // Laporan Keuangan (Pemasukan & Pengeluaran)
+    Route::get('/laporan/pemasukan', [LaporanController::class, 'pemasukan']);
+    Route::get('/laporan/pemasukan/{id}', [LaporanController::class, 'showPemasukan']);
+    Route::post('/laporan/pemasukan', [LaporanController::class, 'storePemasukan']);
+    Route::put('/laporan/pemasukan/{id}', [LaporanController::class, 'updatePemasukan']);
+    Route::post('/laporan/pemasukan/{id}', [LaporanController::class, 'updatePemasukan']); // fallback
+    Route::delete('/laporan/pemasukan/{id}', [LaporanController::class, 'destroyPemasukan']);
+    Route::get('/laporan/pengeluaran', [LaporanController::class, 'pengeluaran']);
+    Route::get('/laporan/pengeluaran/{id}', [LaporanController::class, 'showPengeluaran']);
+    Route::post('/laporan/pengeluaran', [LaporanController::class, 'storePengeluaran']);
+    Route::put('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']);
+    Route::post('/laporan/pengeluaran/{id}', [LaporanController::class, 'updatePengeluaran']); // fallback
+    Route::delete('/laporan/pengeluaran/{id}', [LaporanController::class, 'destroyPengeluaran']);
+
+    // Broadcast Push Notification Firebase Admin
+    Route::post('/notifikasi/kirim', [NotifikasiController::class, 'kirimPushNotifikasi']);
+    Route::post('/notifikasi/broadcast-hari-ini', [NotifikasiController::class, 'broadcastJadwalHariIni']);
+});

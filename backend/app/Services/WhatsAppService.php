@@ -168,8 +168,14 @@ class WhatsAppService
                 $responseRaw = $e->getMessage();
                 Log::error('WhatsApp gateway exception: ' . $e->getMessage());
             }
-        } else {
-            Log::info("[WA Sandbox Preview -> {$target}] ({$tipe}):\n{$message}");
+        }
+
+        $loggedMessage = ($tipe === 'otp_verifikasi')
+            ? preg_replace('/\*?\d{6}\*?/', '******', $message)
+            : $message;
+
+        if ($provider === 'sandbox') {
+            Log::info("[WA Sandbox Preview -> {$target}] ({$tipe}):\n{$loggedMessage}");
         }
 
         $log = WaNotificationLog::create([
@@ -177,7 +183,7 @@ class WhatsAppService
             'id_booking' => $idBooking,
             'no_wa' => $target,
             'tipe' => $tipe,
-            'pesan' => $message,
+            'pesan' => $loggedMessage,
             'provider' => $provider,
             'status_kirim' => $statusKirim,
             'response_raw' => $responseRaw,

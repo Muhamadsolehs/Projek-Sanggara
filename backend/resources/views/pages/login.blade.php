@@ -27,16 +27,17 @@
           <div class="login-subtitle">Masuk ke Dashboard</div>
         </div>
 
-        <form class="login-form" action="dashboard.html" method="get">
+        <form class="login-form" action="{{ url('/login') }}" method="POST">
+          @csrf
           <div class="form-group">
             <label class="form-label" for="email">Email</label>
-            <input type="email" id="email" class="form-input" value="muhamadsolehs871@gmail.com" required>
+            <input type="email" id="email" name="login" class="form-input" placeholder="Masukkan email akun" required>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="password">Kata Sandi</label>
             <div class="input-with-icon">
-              <input type="password" id="password" class="form-input" value="Sandi123!" required>
+              <input type="password" id="password" name="password" class="form-input" placeholder="Masukkan kata sandi" required>
               <button type="button" class="toggle-password-btn" aria-label="Toggle password visibility">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>

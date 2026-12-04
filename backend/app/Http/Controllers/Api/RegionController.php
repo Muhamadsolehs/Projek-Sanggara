@@ -40,7 +40,7 @@ class RegionController extends Controller
                     $response = Http::withHeaders([
                         'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                         'Accept' => 'application/json',
-                    ])->timeout(10)->get($url, [
+                    ])->timeout(3)->get($url, [
                         'key' => $cfg['apiKey']
                     ]);
 
@@ -124,7 +124,7 @@ class RegionController extends Controller
                     $response = Http::withHeaders([
                         'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
                         'Accept' => 'application/json',
-                    ])->timeout(10)->get($url, [
+                    ])->timeout(3)->get($url, [
                         'key' => $cfg['apiKey']
                     ]);
 

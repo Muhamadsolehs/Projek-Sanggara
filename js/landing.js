@@ -6,7 +6,7 @@
 let catalogProducts = [];
 let catalogCategories = [];
 let activeTab = 'all';
-let catalogShowAll = false;
+let catalogShowAll = true;
 let selectedHeroDate = '';
 
 function formatIdShortDate(offsetDays = 0) {
@@ -441,36 +441,43 @@ function renderLandingCatalogTabs() {
   ].join('');
 }
 
-// 3. Fetch & Initialize Products + Categories from Database API
+// 3. Fetch & Initialize Products + Categories from Database API (Instant SSR Hydration on First Load)
 async function initCatalogFeed(tglPakaiOverride = '') {
   const grid = document.getElementById('catalogProductsGrid');
   if (!grid) return;
 
   let apiCategories = [];
-  const tgl = tglPakaiOverride || selectedHeroDate || '';
-  const produkUrl = tgl ? `/api/kasir/produk?tgl_pakai=${encodeURIComponent(tgl)}` : '/api/kasir/produk';
 
-  try {
-    const [prodRes, katRes] = await Promise.allSettled([
-      fetch(produkUrl, { headers: { 'Accept': 'application/json' } }),
-      fetch('/api/kategori', { headers: { 'Accept': 'application/json' } })
-    ]);
+  if (!tglPakaiOverride && Array.isArray(window.__INITIAL_CATALOG) && window.__INITIAL_CATALOG.length > 0) {
+    catalogProducts = window.__INITIAL_CATALOG;
+    apiCategories = Array.isArray(window.__INITIAL_CATEGORIES) ? window.__INITIAL_CATEGORIES : [];
+    window.__INITIAL_CATALOG = null;
+  } else {
+    const tgl = tglPakaiOverride || selectedHeroDate || '';
+    const produkUrl = tgl ? `/api/kasir/produk?tgl_pakai=${encodeURIComponent(tgl)}` : '/api/kasir/produk';
 
-    if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
-      const json = await prodRes.value.json();
-      if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
-        catalogProducts = json.data;
+    try {
+      const [prodRes, katRes] = await Promise.allSettled([
+        fetch(produkUrl, { headers: { 'Accept': 'application/json' } }),
+        fetch('/api/kategori', { headers: { 'Accept': 'application/json' } })
+      ]);
+
+      if (prodRes.status === 'fulfilled' && prodRes.value.ok) {
+        const json = await prodRes.value.json();
+        if (json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
+          catalogProducts = json.data;
+        }
       }
-    }
 
-    if (katRes.status === 'fulfilled' && katRes.value.ok) {
-      const kJson = await katRes.value.json();
-      if (kJson.status === 'success' && Array.isArray(kJson.data)) {
-        apiCategories = kJson.data;
+      if (katRes.status === 'fulfilled' && katRes.value.ok) {
+        const kJson = await katRes.value.json();
+        if (kJson.status === 'success' && Array.isArray(kJson.data)) {
+          apiCategories = kJson.data;
+        }
       }
+    } catch (err) {
+      console.warn('API lookup fallback:', err);
     }
-  } catch (err) {
-    console.warn('API lookup fallback:', err);
   }
 
   // Fallback high-fidelity sample data if API is offline

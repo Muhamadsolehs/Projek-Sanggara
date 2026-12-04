@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Pelanggan extends Model
 {
@@ -66,5 +67,12 @@ class Pelanggan extends Model
     public function bookings()
     {
         return $this->hasMany(Booking::class, 'id_pelanggan', 'id_pelanggan');
+    }
+
+    protected static function booted(): void
+    {
+        $flush = fn () => Cache::forget('sanggara_kasir_customers_v1');
+        static::saved($flush);
+        static::deleted($flush);
     }
 }

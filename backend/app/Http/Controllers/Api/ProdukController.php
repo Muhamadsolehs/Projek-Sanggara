@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use App\Models\Produk;
 use App\Models\UnitProduk;
 
@@ -90,7 +92,7 @@ class ProdukController extends Controller
     public function store(Request $request)
     {
         try {
-            $validated = $request->validate([
+            $rules = [
                 'nama_produk' => 'required|string|max:150',
                 'id_kategori' => 'nullable|integer',
                 'kategori' => 'nullable|string',
@@ -101,7 +103,11 @@ class ProdukController extends Controller
                 'stok_siap' => 'nullable|integer|min:0',
                 'status' => 'nullable|string',
                 'deskripsi' => 'nullable|string',
-            ]);
+            ];
+            if ($request->hasFile('foto_produk')) {
+                $rules['foto_produk'] = 'required|file|image|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:2048';
+            }
+            $validated = $request->validate($rules);
 
             // Auto-resolve id_kategori jika dikirim nama atau slug
             if (empty($validated['id_kategori']) && !empty($request->kategori)) {
@@ -159,6 +165,8 @@ class ProdukController extends Controller
                 'message' => 'Produk baru berhasil ditambahkan',
                 'data' => $produk
             ], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -227,15 +235,18 @@ class ProdukController extends Controller
         try {
             $p = Produk::findOrFail($id);
 
-            $validated = $request->validate([
+            $rules = [
                 'nama_produk' => 'sometimes|required|string|max:150',
                 'id_kategori' => 'sometimes|nullable|integer',
                 'kualitas' => 'sometimes|nullable|string|max:60',
                 'harga_sewa' => 'sometimes|required|numeric|min:0',
                 'status' => 'sometimes|required|string|in:tersedia,habis,disewa,maintenance',
-                'foto_produk' => 'nullable',
+                'foto_produk' => $request->hasFile('foto_produk')
+                    ? 'required|file|image|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:2048'
+                    : 'nullable',
                 'hapus_foto' => 'nullable',
-            ]);
+            ];
+            $validated = $request->validate($rules);
 
             if ($request->hasFile('foto_produk') || $request->has('foto_produk') || $request->has('hapus_foto')) {
                 $validated['foto_produk'] = $this->handleFotoUpload($request, $p);
@@ -262,6 +273,8 @@ class ProdukController extends Controller
                     'foto_produk' => $p->foto_produk,
                 ]
             ]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -394,71 +407,173 @@ class ProdukController extends Controller
         }
     }
 
+    private const ALLOWED_IMAGE_MIME_TO_EXT = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    private const MAX_IMAGE_BYTES = 2097152; // 2 MB
+
     /**
-     * Helper untuk upload dan penyimpanan foto produk (file multipart atau base64)
+     * Helper untuk upload dan penyimpanan foto produk secara aman (file multipart atau base64).
      */
-    private function handleFotoUpload(Request $request, ?Produk $produk = null)
+    private function handleFotoUpload(Request $request, ?Produk $produk = null): ?string
     {
         // 1. File Upload (multipart/form-data)
         if ($request->hasFile('foto_produk')) {
             $file = $request->file('foto_produk');
-            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-            $id = $produk ? $produk->id_produk : ((Produk::max('id_produk') ?? 0) + 1);
-            $filename = 'prod_' . $id . '_' . time() . '.' . $ext;
-            
-            $publicUploadDir = public_path('uploads/produk');
-            if (!file_exists($publicUploadDir)) {
-                @mkdir($publicUploadDir, 0777, true);
+            if (!$file || !$file->isValid()) {
+                throw ValidationException::withMessages([
+                    'foto_produk' => ['Berkas foto produk tidak valid atau gagal diunggah.'],
+                ]);
             }
-            $file->move($publicUploadDir, $filename);
-            
-            $rootUploadDir = base_path('../uploads/produk');
-            if (!file_exists($rootUploadDir)) {
-                @mkdir($rootUploadDir, 0777, true);
+
+            $originalName = (string)$file->getClientOriginalName();
+            if ($originalName === '' || str_contains($originalName, "\0") || str_contains($originalName, '..') || str_contains($originalName, '/') || str_contains($originalName, '\\')) {
+                throw ValidationException::withMessages([
+                    'foto_produk' => ['Nama berkas foto mengandung karakter jalur yang tidak diizinkan.'],
+                ]);
             }
-            @copy($publicUploadDir . DIRECTORY_SEPARATOR . $filename, $rootUploadDir . DIRECTORY_SEPARATOR . $filename);
-            
-            return 'uploads/produk/' . $filename;
+
+            // Tolak nama berkas dengan ekstensi skrip/eksekutabel ganda (mis. shell.php.jpg, evil.jpg.php, file.svg.png)
+            if (preg_match('/\.(php\d*|phtml|phar|cgi|pl|py|rb|sh|bat|cmd|exe|dll|js|mjs|html?|xhtml|svg|svgz|asp|aspx|jsp)\b/i', $originalName)) {
+                throw ValidationException::withMessages([
+                    'foto_produk' => ['Nama atau ekstensi berkas tidak diizinkan demi keamanan.'],
+                ]);
+            }
+
+            $clientExt = strtolower((string)$file->getClientOriginalExtension());
+            if (!in_array($clientExt, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                throw ValidationException::withMessages([
+                    'foto_produk' => ['Format foto harus JPG, JPEG, PNG, atau WebP.'],
+                ]);
+            }
+
+            $realPath = $file->getRealPath();
+            $rawBytes = ($realPath && is_readable($realPath)) ? @file_get_contents($realPath) : false;
+            if (!is_string($rawBytes)) {
+                throw ValidationException::withMessages([
+                    'foto_produk' => ['Berkas foto tidak dapat dibaca.'],
+                ]);
+            }
+
+            return $this->validateAndStoreImageBytes($rawBytes, $produk);
         }
 
-        // 2. Base64 String Upload (JSON or Form field)
+        // 2. Base64 String Upload atau path/perintah hapus eksisting
         if ($request->has('foto_produk') && is_string($request->foto_produk)) {
-            $str = $request->foto_produk;
-            if (preg_match('/^data:image\/(\w+);base64,/', $str, $matches)) {
-                $ext = strtolower($matches[1]);
-                if ($ext === 'jpeg') $ext = 'jpg';
-                $base64Data = substr($str, strpos($str, ',') + 1);
-                $decoded = base64_decode($base64Data);
-                if ($decoded !== false) {
-                    $id = $produk ? $produk->id_produk : ((Produk::max('id_produk') ?? 0) + 1);
-                    $filename = 'prod_' . $id . '_' . time() . '.' . $ext;
-                    $publicUploadDir = public_path('uploads/produk');
-                    if (!file_exists($publicUploadDir)) {
-                        @mkdir($publicUploadDir, 0777, true);
-                    }
-                    file_put_contents($publicUploadDir . DIRECTORY_SEPARATOR . $filename, $decoded);
-                    
-                    $rootUploadDir = base_path('../uploads/produk');
-                    if (!file_exists($rootUploadDir)) {
-                        @mkdir($rootUploadDir, 0777, true);
-                    }
-                    @copy($publicUploadDir . DIRECTORY_SEPARATOR . $filename, $rootUploadDir . DIRECTORY_SEPARATOR . $filename);
-                    
-                    return 'uploads/produk/' . $filename;
-                }
-            } elseif ($str === 'null' || $str === 'delete' || $str === 'hapus' || $str === '') {
+            $str = trim($request->foto_produk);
+            if ($str === '' || $str === 'null' || $str === 'delete' || $str === 'hapus') {
                 return null;
-            } else {
+            }
+
+            if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $str)) {
+                $base64Data = substr($str, strpos($str, ',') + 1);
+                $decoded = base64_decode($base64Data, true);
+                if (!is_string($decoded)) {
+                    throw ValidationException::withMessages([
+                        'foto_produk' => ['Data gambar base64 rusak atau tidak valid.'],
+                    ]);
+                }
+
+                return $this->validateAndStoreImageBytes($decoded, $produk);
+            }
+
+            // Hanya izinkan path relatif produk yang sudah valid di folder uploads/produk/
+            if (preg_match('/^uploads\/produk\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i', $str) && !str_contains($str, '..')) {
                 return $str;
             }
+
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Format foto produk tidak diizinkan. Gunakan JPG, PNG, atau WebP.'],
+            ]);
         }
 
         // 3. Permintaan eksplisit hapus foto
-        if ($request->has('hapus_foto') && $request->hapus_foto) {
+        if ($request->boolean('hapus_foto')) {
             return null;
         }
 
         return $produk ? $produk->foto_produk : null;
+    }
+
+    /**
+     * Memeriksa isi biner asli gambar (ukuran, magic bytes/finfo, dimensi gambar, anti-polyglot) lalu menyimpannya dengan nama UUID.
+     */
+    private function validateAndStoreImageBytes(string $rawBytes, ?Produk $produk = null): string
+    {
+        $byteLength = strlen($rawBytes);
+        if ($byteLength === 0) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Berkas foto kosong (0 byte).'],
+            ]);
+        }
+        if ($byteLength > self::MAX_IMAGE_BYTES) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Ukuran foto maksimal 2 MB.'],
+            ]);
+        }
+
+        if (stripos($rawBytes, '<?php') !== false || stripos($rawBytes, '<?=') !== false || stripos($rawBytes, '<script') !== false || stripos($rawBytes, '<svg') !== false) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Isi berkas mengandung kode skrip yang dilarang.'],
+            ]);
+        }
+
+        $detectedMime = null;
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = strtolower((string)$finfo->buffer($rawBytes));
+        }
+
+        $imageInfo = @getimagesizefromstring($rawBytes);
+        if (!is_array($imageInfo) || empty($imageInfo[0]) || empty($imageInfo[1]) || empty($imageInfo[2])) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Berkas bukan gambar yang valid atau gambar dalam kondisi rusak.'],
+            ]);
+        }
+
+        $infoMime = strtolower((string)image_type_to_mime_type($imageInfo[2]));
+        if (!isset(self::ALLOWED_IMAGE_MIME_TO_EXT[$infoMime])) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['Hanya format gambar raster JPG, PNG, dan WebP yang diizinkan.'],
+            ]);
+        }
+
+        if ($detectedMime !== null && $detectedMime !== $infoMime) {
+            throw ValidationException::withMessages([
+                'foto_produk' => ['MIME type isi berkas tidak cocok dengan struktur gambar yang valid.'],
+            ]);
+        }
+
+        $safeExt = self::ALLOWED_IMAGE_MIME_TO_EXT[$infoMime];
+        $id = $produk ? $produk->id_produk : ((Produk::max('id_produk') ?? 0) + 1);
+        $filename = 'prod_' . $id . '_' . Str::uuid()->toString() . '.' . $safeExt;
+
+        $publicUploadDir = public_path('uploads/produk');
+        if (!is_dir($publicUploadDir)) {
+            @mkdir($publicUploadDir, 0755, true);
+        }
+
+        $targetPath = $publicUploadDir . DIRECTORY_SEPARATOR . $filename;
+        while (file_exists($targetPath)) {
+            $filename = 'prod_' . $id . '_' . Str::uuid()->toString() . '.' . $safeExt;
+            $targetPath = $publicUploadDir . DIRECTORY_SEPARATOR . $filename;
+        }
+
+        file_put_contents($targetPath, $rawBytes, LOCK_EX);
+
+        // Mirror ke ../uploads/produk hanya saat public_path menunjuk direktori produksi normal
+        if (realpath($publicUploadDir) === realpath(base_path('public/uploads/produk'))) {
+            $rootUploadDir = base_path('../uploads/produk');
+            if (!is_dir($rootUploadDir)) {
+                @mkdir($rootUploadDir, 0755, true);
+            }
+            @copy($targetPath, $rootUploadDir . DIRECTORY_SEPARATOR . $filename);
+        }
+
+        return 'uploads/produk/' . $filename;
     }
 
     public function destroy($id)

@@ -22,120 +22,136 @@ class KasirController extends Controller
     public function __construct(private readonly WhatsAppService $waService)
     {
     }
+    public static function getCachedCatalogData(?string $kategori = null, ?string $keyword = null, ?string $tglPakai = null, ?string $tglAmbil = null, ?string $tglKembali = null): array
+    {
+        $isDefaultCatalog = empty($kategori) && empty($keyword) && empty($tglPakai) && empty($tglAmbil) && empty($tglKembali);
+
+        $buildProduk = function () use ($kategori, $keyword, $tglPakai, $tglAmbil, $tglKembali) {
+            $query = Produk::with(['kategori', 'units'])
+                ->where('status', '!=', 'maintenance')
+                ->orderByRaw('COALESCE(updated_at, created_at) DESC')
+                ->orderByDesc('id_produk');
+
+            if (!empty($kategori)) {
+                $query->where('id_kategori', $kategori);
+            }
+
+            if (!empty($keyword)) {
+                $query->where(function ($sub) use ($keyword) {
+                    $sub->where('nama_produk', 'like', "%{$keyword}%")
+                        ->orWhere('kode_produk', 'like', "%{$keyword}%");
+                });
+            }
+
+            if ($tglPakai && !$tglAmbil) {
+                $c = \Carbon\Carbon::parse($tglPakai);
+                $tglAmbil = (clone $c)->subDay()->toDateString();
+                $tglKembali = (clone $c)->addDay()->toDateString();
+            }
+
+            $bookedUnitIds = [];
+            if ($tglAmbil && $tglKembali) {
+                $bookedUnitIds = DB::table('detail_booking')
+                    ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
+                    ->whereIn('booking.status_sewa', ['booking', 'diambil'])
+                    ->where('booking.tgl_ambil', '<=', $tglKembali)
+                    ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
+                    ->whereNotNull('detail_booking.id_unit')
+                    ->pluck('detail_booking.id_unit')
+                    ->toArray();
+            }
+
+            return $query->get()->map(function ($p) use ($bookedUnitIds, $tglAmbil) {
+                $allUnits = $p->units->values();
+                $availableUnits = $allUnits->filter(function ($u) use ($bookedUnitIds, $tglAmbil) {
+                    if (in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan'])) {
+                        return false;
+                    }
+                    if ($tglAmbil) {
+                        return !in_array($u->id_unit, $bookedUnitIds);
+                    }
+                    return $u->status === 'tersedia';
+                })->values();
+
+                $stokSiap = $availableUnits->count();
+                $stokTotal = $allUnits->where('status', '!=', 'hilang')->count();
+
+                return [
+                    'id_produk' => $p->id_produk,
+                    'kode_produk' => $p->kode_produk,
+                    'nama_produk' => $p->nama_produk,
+                    'kategori' => $p->kategori ? $p->kategori->nama_kategori : '-',
+                    'kualitas' => $p->kualitas,
+                    'harga_sewa' => (float)$p->harga_sewa,
+                    'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
+                    'stok_total' => $stokTotal,
+                    'stok_siap' => $stokSiap,
+                    'foto_url' => $p->foto_url,
+                    'foto_produk' => $p->foto_produk,
+                    'status' => $stokSiap > 0 ? 'tersedia' : 'habis',
+                    'units' => $allUnits->map(function ($u) use ($bookedUnitIds, $tglAmbil) {
+                        $isDamaged = in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan']);
+                        $isBooked = $tglAmbil ? in_array($u->id_unit, $bookedUnitIds) : ($u->status === 'disewa');
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => $isDamaged ? $u->status : ($isBooked ? 'dibooking' : 'tersedia'),
+                            'is_available' => !$isDamaged && !$isBooked,
+                        ];
+                    })->all(),
+                    'available_units' => $availableUnits->map(function ($u) {
+                        return [
+                            'id_unit' => $u->id_unit,
+                            'nomor_unit' => $u->nomor_unit,
+                            'kode_unit' => $u->kode_unit,
+                            'nama_unit' => $u->nama_unit,
+                            'detail_spesifikasi' => $u->detail_spesifikasi,
+                            'kondisi' => $u->kondisi,
+                            'status' => 'tersedia',
+                        ];
+                    })->all(),
+                ];
+            })->values()->all();
+        };
+
+        return $isDefaultCatalog
+            ? Cache::remember('sanggara_catalog_default_v1', 60, $buildProduk)
+            : $buildProduk();
+    }
+
+    public static function getCachedCustomersData(): array
+    {
+        return Cache::remember('sanggara_kasir_customers_v1', 60, function () {
+            return Pelanggan::select('id_pelanggan', 'nama_pelanggan', 'no_telepon', 'nama_kecamatan')
+                ->orderByRaw('COALESCE(updated_at, created_at) DESC')
+                ->orderByDesc('id_pelanggan')
+                ->get()
+                ->map(fn ($p) => [
+                    'id_pelanggan' => $p->id_pelanggan,
+                    'nama_pelanggan' => $p->nama_pelanggan,
+                    'no_telepon' => $p->no_telepon,
+                    'kecamatan' => $p->nama_kecamatan ?: 'Purwakarta',
+                ])->values()->all();
+        });
+    }
+
     /**
      * Mengambil daftar produk katalog untuk menu kasir
      */
     public function getProduk(Request $request)
     {
         try {
-            $kategori = $request->query('kategori');
-            $keyword = $request->query('q');
-            $tglPakai = $request->query('tgl_pakai');
-            $tglAmbil = $request->query('tgl_ambil');
-            $tglKembali = $request->query('tgl_kembali');
-
-            $isDefaultCatalog = empty($kategori) && empty($keyword) && empty($tglPakai) && empty($tglAmbil) && empty($tglKembali);
-
-            $buildProduk = function () use ($kategori, $keyword, $tglPakai, $tglAmbil, $tglKembali) {
-                $query = Produk::with(['kategori', 'units'])
-                    ->where('status', '!=', 'maintenance')
-                    ->orderByRaw('COALESCE(updated_at, created_at) DESC')
-                    ->orderByDesc('id_produk');
-
-                if (!empty($kategori)) {
-                    $query->where('id_kategori', $kategori);
-                }
-
-                if (!empty($keyword)) {
-                    $query->where(function ($sub) use ($keyword) {
-                        $sub->where('nama_produk', 'like', "%{$keyword}%")
-                            ->orWhere('kode_produk', 'like', "%{$keyword}%");
-                    });
-                }
-
-                if ($tglPakai && !$tglAmbil) {
-                    $c = \Carbon\Carbon::parse($tglPakai);
-                    $tglAmbil = (clone $c)->subDay()->toDateString();
-                    $tglKembali = (clone $c)->addDay()->toDateString();
-                }
-
-                // Ambil ID unit yang sudah dibooking pada rentang tanggal tersebut
-                $bookedUnitIds = [];
-                if ($tglAmbil && $tglKembali) {
-                    $bookedUnitIds = DB::table('detail_booking')
-                        ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
-                        ->whereIn('booking.status_sewa', ['booking', 'diambil'])
-                        ->where('booking.tgl_ambil', '<=', $tglKembali)
-                        ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
-                        ->whereNotNull('detail_booking.id_unit')
-                        ->pluck('detail_booking.id_unit')
-                        ->toArray();
-                }
-
-                return $query->get()->map(function ($p) use ($bookedUnitIds, $tglAmbil) {
-                    $allUnits = $p->units->values();
-
-                    // Unit yang siap disewa:
-                    // 1. Kondisi fisiknya tidak rusak, hilang, atau dalam perawatan
-                    // 2. Jika tanggal dipilih: unit tidak sedang dibooking pada rentang tanggal tersebut
-                    $availableUnits = $allUnits->filter(function ($u) use ($bookedUnitIds, $tglAmbil) {
-                        if (in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan'])) {
-                            return false;
-                        }
-                        if ($tglAmbil) {
-                            return !in_array($u->id_unit, $bookedUnitIds);
-                        }
-                        return $u->status === 'tersedia';
-                    })->values();
-
-                    $stokSiap = $availableUnits->count();
-                    $stokTotal = $allUnits->where('status', '!=', 'hilang')->count();
-
-                    return [
-                        'id_produk' => $p->id_produk,
-                        'kode_produk' => $p->kode_produk,
-                        'nama_produk' => $p->nama_produk,
-                        'kategori' => $p->kategori ? $p->kategori->nama_kategori : '-',
-                        'kualitas' => $p->kualitas,
-                        'harga_sewa' => (float)$p->harga_sewa,
-                        'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
-                        'stok_total' => $stokTotal,
-                        'stok_siap' => $stokSiap,
-                        'foto_url' => $p->foto_url,
-                        'foto_produk' => $p->foto_produk,
-                        'status' => $stokSiap > 0 ? 'tersedia' : 'habis',
-                        'units' => $allUnits->map(function ($u) use ($bookedUnitIds, $tglAmbil) {
-                            $isDamaged = in_array(strtolower($u->status), ['rusak', 'hilang', 'perawatan']);
-                            $isBooked = $tglAmbil ? in_array($u->id_unit, $bookedUnitIds) : ($u->status === 'disewa');
-                            return [
-                                'id_unit' => $u->id_unit,
-                                'nomor_unit' => $u->nomor_unit,
-                                'kode_unit' => $u->kode_unit,
-                                'nama_unit' => $u->nama_unit,
-                                'detail_spesifikasi' => $u->detail_spesifikasi,
-                                'kondisi' => $u->kondisi,
-                                'status' => $isDamaged ? $u->status : ($isBooked ? 'dibooking' : 'tersedia'),
-                                'is_available' => !$isDamaged && !$isBooked,
-                            ];
-                        })->all(),
-                        'available_units' => $availableUnits->map(function ($u) {
-                            return [
-                                'id_unit' => $u->id_unit,
-                                'nomor_unit' => $u->nomor_unit,
-                                'kode_unit' => $u->kode_unit,
-                                'nama_unit' => $u->nama_unit,
-                                'detail_spesifikasi' => $u->detail_spesifikasi,
-                                'kondisi' => $u->kondisi,
-                                'status' => 'tersedia',
-                            ];
-                        })->all(),
-                    ];
-                })->values()->all();
-            };
-
-            $produk = $isDefaultCatalog
-                ? Cache::remember('sanggara_catalog_default_v1', 60, $buildProduk)
-                : $buildProduk();
+            $produk = self::getCachedCatalogData(
+                $request->query('kategori'),
+                $request->query('q'),
+                $request->query('tgl_pakai'),
+                $request->query('tgl_ambil'),
+                $request->query('tgl_kembali')
+            );
 
             return response()->json([
                 'status' => 'success',

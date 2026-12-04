@@ -670,6 +670,8 @@
     window.SANGGARA_LOGGED_IN_CUSTOMER = @json(auth()->check() && auth()->user()?->role === 'pelanggan');
     window.SANGGARA_LOGIN_URL = @json(url('/login'));
     window.SANGGARA_PORTAL_BOOKING_URL = @json(url('/pelanggan/booking'));
+    window.__INITIAL_CATALOG = @json($initialProducts ?? null);
+    window.__INITIAL_CATEGORIES = @json($initialCategories ?? null);
   </script>
   <script src="{{ asset('js/landing.js') }}" defer></script>
 </body>

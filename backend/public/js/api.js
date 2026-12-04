@@ -558,3 +558,20 @@ const SanggaraAPI = {
 };
 
 window.SanggaraAPI = SanggaraAPI;
+
+if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init = {}) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isInternalApi = urlStr.startsWith(API_BASE_URL) || urlStr.startsWith('/api/');
+    const opts = isInternalApi && !init.credentials
+      ? { ...init, credentials: 'same-origin' }
+      : init;
+
+    const response = await originalFetch(input, opts);
+    if (isInternalApi && response.status === 401 && !window.location.pathname.startsWith('/login')) {
+      window.location.href = '/login';
+    }
+    return response;
+  };
+}

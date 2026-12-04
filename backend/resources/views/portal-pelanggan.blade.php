@@ -362,6 +362,8 @@
     window.PORTAL_INITIAL_MENU = @json($activeMenu ?? 'overview');
     window.PORTAL_SELECTED_PRODUCT = @json($selectedProductId ?? null);
     window.PORTAL_LOGIN_URL = @json(url('/login'));
+    window.PORTAL_INITIAL_PRODUCTS = @json($initialProducts ?? null);
+    window.PORTAL_INITIAL_CATEGORIES = @json($initialCategories ?? null);
   </script>
   <script src="{{ asset('js/portal-pelanggan.js') }}" defer></script>
 </body>

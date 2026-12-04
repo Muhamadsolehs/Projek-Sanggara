@@ -19,13 +19,14 @@
     <!-- Sidebar -->
     <aside class="app-sidebar">
       <div class="sidebar-header">
-        <a href="{{ url('/dashboard') }}" class="brand-logo">sanggara<span>.</span></a>
+        <a href="{{ url(auth()->user()?->role === 'kasir' ? '/kasir' : '/dashboard') }}" class="brand-logo">sanggara<span>.</span></a>
         <button class="btn-sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Menu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
         </button>
       </div>
 
       <nav class="sidebar-nav">
+        @if(in_array(auth()->user()?->role, ['admin', 'pemilik'], true))
         <a href="{{ url('/dashboard') }}" class="nav-item">
           <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg></span>
           <span class="nav-label">Dashboard</span>
@@ -59,6 +60,7 @@
           <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></span>
           <span class="nav-label">Kelola Produk</span>
         </a>
+        @endif
 
         <a href="{{ url('/kelola-unit') }}" class="nav-item">
           <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg></span>
@@ -70,10 +72,12 @@
           <span class="nav-label">Kelola Pelanggan</span>
         </a>
 
+        @if(in_array(auth()->user()?->role, ['admin', 'pemilik'], true))
         <a href="{{ url('/kelola-kategori') }}" class="nav-item">
           <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span>
           <span class="nav-label">Kelola Kategori</span>
         </a>
+        @endif
 
         <a href="{{ url('/booking-kalender') }}" class="nav-item">
           <span class="nav-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg></span>
@@ -130,130 +134,8 @@
 
             <!-- Products Catalog Grid -->
             <div class="products-catalog-grid" id="productsGrid">
-              <!-- Item 1 -->
-              <div class="product-card" data-category="tari" data-id="1" data-name="Busana Tari Jaipong Sutra" data-cat-name="Kostum Tari" data-price="50000">
-                <div class="product-visual-box tint-green">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Kostum Tari</span>
-                  <h4 class="product-name-txt" title="Busana Tari Jaipong Sutra">Busana Tari Jaipong Sutra</h4>
-                  <span class="product-grade-txt">Grade A (Sutra)</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 150.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(1)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Item 2 -->
-              <div class="product-card" data-category="tari" data-id="2" data-name="Kostum Tari Saman Aceh" data-cat-name="Kostum Tari" data-price="200000">
-                <div class="product-visual-box tint-blue">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Kostum Tari</span>
-                  <h4 class="product-name-txt" title="Kostum Tari Saman Aceh">Kostum Tari Saman Aceh</h4>
-                  <span class="product-grade-txt">Grade B (Lengkap)</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 200.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(2)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Item 3 -->
-              <div class="product-card" data-category="pengantin" data-id="3" data-name="Mahkota Siger Sunda & Bros" data-cat-name="Aksesoris" data-price="100000">
-                <div class="product-visual-box tint-yellow">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Aksesoris</span>
-                  <h4 class="product-name-txt" title="Mahkota Siger Sunda & Bros">Mahkota Siger Sunda & Bros</h4>
-                  <span class="product-grade-txt">Kuningan Tebal</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 120.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(3)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Item 4 -->
-              <div class="product-card" data-category="tari" data-id="4" data-name="Tari Piring Minangkabau" data-cat-name="Kostum Tari" data-price="175000">
-                <div class="product-visual-box tint-orange">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Kostum Tari</span>
-                  <h4 class="product-name-txt" title="Tari Piring Minangkabau">Tari Piring Minangkabau</h4>
-                  <span class="product-grade-txt">Grade A (Songket)</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 175.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(4)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Item 5 -->
-              <div class="product-card" data-category="tari" data-id="5" data-name="Kostum Tari Gambyong..." data-cat-name="Kostum Tari" data-price="160000">
-                <div class="product-visual-box tint-pink">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"></circle><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Kostum Tari</span>
-                  <h4 class="product-name-txt" title="Kostum Tari Gambyong">Kostum Tari Gambyong...</h4>
-                  <span class="product-grade-txt">Grade A (Kemben Jarik)</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 160.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(5)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Item 6 -->
-              <div class="product-card" data-category="pengantin" data-id="6" data-name="Beskap Jawa Solo Pria..." data-cat-name="Pengantin Adat" data-price="250000">
-                <div class="product-visual-box tint-slate">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="6" r="3"></circle><path d="M12 9v12m-5-8h10"></path></svg>
-                </div>
-                <div class="product-info-block">
-                  <span class="product-cat-tag">Pengantin Adat</span>
-                  <h4 class="product-name-txt" title="Beskap Jawa Solo Pria">Beskap Jawa Solo Pria...</h4>
-                  <span class="product-grade-txt">Grade A (Jarik & Keris)</span>
-                </div>
-                <div class="product-card-footer">
-                  <div class="product-pricing">
-                    <span class="tariff-label">Tarif/Hari</span>
-                    <span class="tariff-price">Rp 250.000</span>
-                  </div>
-                  <button class="btn-add-cart" onclick="addToCart(6)" aria-label="Tambah item">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                  </button>
-                </div>
+              <div style="grid-column: 1 / -1; text-align: center; padding: 36px; color: #71717a; font-size: 13px;">
+                Menyiapkan katalog busana...
               </div>
             </div>
           </div>
@@ -536,15 +418,14 @@
 
   <!-- Interactive JavaScript Engine -->
   <script>
-    // Initial catalog data
-    let productsData = [
-      { id: 1, name: "Busana Tari Jaipong Sutra", category: "Kostum Tari", catKey: "tari", price: 150000, grade: "Grade A (Sutra)", stock: 8 },
-      { id: 2, name: "Kostum Tari Saman Aceh", category: "Kostum Tari", catKey: "tari", price: 200000, grade: "Grade B (Lengkap)", stock: 10 },
-      { id: 3, name: "Mahkota Siger Sunda & Bros", category: "Aksesoris", catKey: "pengantin", price: 120000, grade: "Kuningan Tebal", stock: 3 },
-      { id: 4, name: "Tari Piring Minangkabau", category: "Kostum Tari", catKey: "tari", price: 175000, grade: "Grade A (Songket)", stock: 6 },
-      { id: 5, name: "Kostum Tari Gambyong", category: "Kostum Tari", catKey: "tari", price: 160000, grade: "Grade A (Kemben Jarik)", stock: 5 },
-      { id: 6, name: "Beskap Jawa Solo Pria", category: "Baju Pengantin Adat", catKey: "pengantin", price: 250000, grade: "Grade A (Jarik & Keris)", stock: 4 }
-    ];
+    window.__KASIR_SSR = {
+      products: @json($initialProducts ?? null),
+      categories: @json($initialCategories ?? null),
+      customers: @json($initialCustomers ?? null)
+    };
+
+    // Initial catalog data (populated instantly from SSR)
+    let productsData = [];
 
     // Cart & Filter state
     let cart = [];
@@ -658,12 +539,33 @@
       }
     }
 
+    function populateCustomerDropdown(customers) {
+      const select = document.getElementById('customerSelect');
+      if (!select || !Array.isArray(customers) || customers.length === 0) return;
+      select.innerHTML = `
+        <option value="" disabled selected>-- Pilih Penyewa / Pelanggan --</option>
+        ${customers.map(c => `
+          <option value="${c.id_pelanggan}">
+            ${c.nama_pelanggan} — ${c.kecamatan || 'Purwakarta'} (${c.no_telepon})
+          </option>
+        `).join('')}
+      `;
+    }
+
     async function loadKasirRealCatalog() {
       try {
-        const isOnline = await SanggaraAPI.isOnline();
-        if (!isOnline) {
-          categoriesData = buildDynamicCategories([], productsData);
+        if (window.__KASIR_SSR && Array.isArray(window.__KASIR_SSR.products)) {
+          if (Array.isArray(window.__KASIR_SSR.customers)) {
+            populateCustomerDropdown(window.__KASIR_SSR.customers);
+          }
+          productsData = mapApiProducts(window.__KASIR_SSR.products);
+          const apiCategories = Array.isArray(window.__KASIR_SSR.categories) ? window.__KASIR_SSR.categories : [];
+          rawApiCategories = apiCategories;
+          categoriesData = buildDynamicCategories(apiCategories, productsData);
           renderCategoryPills(categoriesData, productsData.length);
+          renderCatalogGrid(productsData);
+          applyCatalogFilter();
+          window.__KASIR_SSR = null;
           return;
         }
 
@@ -677,17 +579,7 @@
         if (resCustResult.status === 'fulfilled') {
           const resCust = resCustResult.value;
           if (resCust.status === 'success' && resCust.data && resCust.data.length > 0) {
-            const select = document.getElementById('customerSelect');
-            if (select) {
-              select.innerHTML = `
-                <option value="" disabled selected>-- Pilih Penyewa / Pelanggan --</option>
-                ${resCust.data.map(c => `
-                  <option value="${c.id_pelanggan}">
-                    ${c.nama_pelanggan} — ${c.kecamatan || 'Purwakarta'} (${c.no_telepon})
-                  </option>
-                `).join('')}
-              `;
-            }
+            populateCustomerDropdown(resCust.data);
           }
         }
 
@@ -730,7 +622,7 @@
         return `
           <div class="product-card" data-category="${escapeHtmlAttr(p.catKey)}" data-id="${p.id}" data-name="${escapeHtmlAttr(p.name)}" data-cat-name="${escapeHtmlAttr(p.category)}" data-price="${p.price}">
             <div class="product-visual-box ${tint}" style="position: relative; overflow: hidden;">
-              ${p.foto_url ? `<img src="${p.foto_url}" alt="${escapeHtmlAttr(p.name)}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
+              ${p.foto_url ? `<img src="${p.foto_url}" alt="${escapeHtmlAttr(p.name)}" loading="lazy" decoding="async" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
               ${isRentedOrMaintenance ? `<span class="product-stock-badge" style="z-index: 2; background: ${p.status === 'maintenance' ? '#f59e0b' : '#ef4444'}; color: #fff;">${badgeLabel}</span>` : ''}
             </div>
             <div class="product-info-block">
@@ -1586,17 +1478,14 @@
     }
 
     async function initKasirPage() {
-      // 1. Muat katalog produk & pelanggan asli dari database jika backend aktif
+      // 1. Render katalog produk & pelanggan langsung dari SSR cache (0 ms)
       await loadKasirRealCatalog();
 
       // 2. Inisialisasi tampilan awal keranjang kosong
       renderCart();
 
-      // 3. Preload data kalender booking
+      // 3. Preload data kalender booking secara non-blocking
       loadAndRenderCalendar();
-
-      // 4. Preload data wilayah 17 Kecamatan Purwakarta dari API Ogan Lopian
-      loadOganDistricts();
     }
 
     if (document.readyState === 'loading') {
