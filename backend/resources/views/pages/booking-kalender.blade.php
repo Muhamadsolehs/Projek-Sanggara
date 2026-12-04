@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Booking & Pesanan (Kalender) - Sanggara Management System</title>
@@ -297,10 +298,19 @@
       renderDaysGrid();
     }
 
+    let renderedCalendarEventsByDay = {};
+
+    function openBookingDetailByIndex(dateKey, idx) {
+      const list = renderedCalendarEventsByDay[dateKey] || [];
+      const ev = list[idx];
+      if (ev) openBookingDetailModal(ev, dateKey);
+    }
+
     function renderDaysGrid() {
       const grid = document.getElementById('calendarDaysGrid');
       if (!grid) return;
       grid.innerHTML = '';
+      renderedCalendarEventsByDay = {};
 
       const monthIndex = activeMonth - 1; // 0-indexed
       const firstDay = new Date(activeYear, monthIndex, 1).getDay(); // 0 is Sunday
@@ -347,19 +357,22 @@
           }
 
           if (events.length > 0) {
+            renderedCalendarEventsByDay[dateKey] = events;
             innerHTML += '<div class="event-pills-stack">';
             events.forEach((ev, idx) => {
-              const typeClass = `event-${ev.type}`;
+              const safeType = String(ev.type || 'booking').replace(/[^a-zA-Z0-9_-]/g, '');
+              const typeClass = `event-${safeType}`;
               const numCircle = idx + 1;
-              const shortCust = ev.customer.length > 13 ? ev.customer.substring(0, 12) + '..' : ev.customer;
-              const typeLabel = ev.type_label || (ev.type.charAt(0).toUpperCase() + ev.type.slice(1));
+              const custRaw = String(ev.customer || '');
+              const shortCust = custRaw.length > 13 ? custRaw.substring(0, 12) + '..' : custRaw;
+              const typeLabel = ev.type_label || (safeType.charAt(0).toUpperCase() + safeType.slice(1));
 
               innerHTML += `
-                <div class="event-pill ${typeClass}" title="${typeLabel}: ${ev.customer} (${ev.produk})" onclick='openBookingDetailModal(${JSON.stringify(ev)}, "${dateKey}")' style="cursor: pointer;">
+                <div class="event-pill ${typeClass}" title="${escapeHtml(typeLabel)}: ${escapeHtml(custRaw)} (${escapeHtml(ev.produk || '')})" onclick="openBookingDetailByIndex('${dateKey}', ${idx})" style="cursor: pointer;">
                   <div class="event-pill-left">
                     <span class="event-num-circle">${numCircle}</span>
                     <span class="event-tag-sub">Sewa SBF</span>
-                    <span>${typeLabel}: ${shortCust}</span>
+                    <span>${escapeHtml(typeLabel)}: ${escapeHtml(shortCust)}</span>
                   </div>
                   <span class="event-dot-indicator"></span>
                 </div>

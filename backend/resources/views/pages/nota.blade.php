@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Struk Pembayaran - Sanggara Bunda Febri</title>
@@ -349,10 +350,10 @@
           const block = document.createElement('div');
           block.className = 'receipt-item-block';
           block.innerHTML = `
-            <span class="receipt-item-name">${it.nama_produk}</span>
+            <span class="receipt-item-name">${escapeHtml(it.nama_produk)}</span>
             <div class="receipt-item-calc">
-              <span>${it.jumlah}x @${it.harga_formatted}</span>
-              <span>${it.subtotal_formatted}</span>
+              <span>${Number(it.jumlah || 1)}x @${escapeHtml(it.harga_formatted)}</span>
+              <span>${escapeHtml(it.subtotal_formatted)}</span>
             </div>
           `;
           itemsContainer.appendChild(block);
@@ -487,23 +488,24 @@
       if (!box || !waInfo || waInfo.status_kirim === 'skipped') return;
       box.style.display = 'block';
 
+      const safeWaUrl = (url) => (typeof url === 'string' && /^https:\/\/wa\.me\//i.test(url)) ? escapeHtml(url) : '#';
       if (waInfo.sent) {
         box.style.background = '#ecfdf5';
         box.style.borderColor = '#a7f3d0';
         box.style.color = '#065f46';
-        box.innerHTML = `Notifikasi WhatsApp otomatis berhasil dikirim ke nomor customer (<strong>+${waInfo.target || ''}</strong>).`;
+        box.innerHTML = `Notifikasi WhatsApp otomatis berhasil dikirim ke nomor customer (<strong>+${escapeHtml(waInfo.target || '')}</strong>).`;
       } else if (waInfo.needs_customer_chat_first) {
         box.style.background = '#fffbeb';
         box.style.borderColor = '#fde68a';
         box.style.color = '#92400e';
-        const manualLink = waInfo.wa_link ? `<a href="${waInfo.wa_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Manual</a>` : '';
-        box.innerHTML = `Nomor customer (<strong>+${waInfo.target || ''}</strong>) belum mengirim chat pembuka ke <strong>${waInfo.wa_business_phone || '+62 877-8213-0481'}</strong> dalam 24 jam terakhir. ${manualLink}`;
+        const manualLink = waInfo.wa_link ? `<a href="${safeWaUrl(waInfo.wa_link)}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Manual</a>` : '';
+        box.innerHTML = `Nomor customer (<strong>+${escapeHtml(waInfo.target || '')}</strong>) belum mengirim chat pembuka ke <strong>${escapeHtml(waInfo.wa_business_phone || '+62 877-8213-0481')}</strong> dalam 24 jam terakhir. ${manualLink}`;
       } else {
         box.style.background = '#f8fafc';
         box.style.borderColor = '#e2e8f0';
         box.style.color = '#475569';
-        const manualLink = waInfo.wa_link ? `<a href="${waInfo.wa_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Web/App</a>` : '';
-        box.innerHTML = `Status notif WA otomatis: <strong>${waInfo.status_kirim || 'pending'}</strong>. ${manualLink}`;
+        const manualLink = waInfo.wa_link ? `<a href="${safeWaUrl(waInfo.wa_link)}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Kirim via WA Web/App</a>` : '';
+        box.innerHTML = `Status notif WA otomatis: <strong>${escapeHtml(waInfo.status_kirim || 'pending')}</strong>. ${manualLink}`;
       }
     }
 
@@ -550,9 +552,9 @@
           const price = Number(it.price) || 0;
           const sub = price * qty;
           block.innerHTML = `
-            <span class="receipt-item-name">${it.name || it.nama_produk}</span>
+            <span class="receipt-item-name">${escapeHtml(it.name || it.nama_produk)}</span>
             <div class="receipt-item-calc">
-              <span>${qty}x @${Number(price).toLocaleString('id-ID')}</span>
+              <span>${Number(qty)}x @${Number(price).toLocaleString('id-ID')}</span>
               <span>${Number(sub).toLocaleString('id-ID')}</span>
             </div>
           `;

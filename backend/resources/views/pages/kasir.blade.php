@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Kasir - Sanggara Management System</title>
@@ -545,8 +546,8 @@
       select.innerHTML = `
         <option value="" disabled selected>-- Pilih Penyewa / Pelanggan --</option>
         ${customers.map(c => `
-          <option value="${c.id_pelanggan}">
-            ${c.nama_pelanggan} — ${c.kecamatan || 'Purwakarta'} (${c.no_telepon})
+          <option value="${Number(c.id_pelanggan)}">
+            ${escapeHtmlAttr(c.nama_pelanggan)} — ${escapeHtmlAttr(c.kecamatan || 'Purwakarta')} (${escapeHtmlAttr(c.no_telepon)})
           </option>
         `).join('')}
       `;
@@ -622,13 +623,13 @@
         return `
           <div class="product-card" data-category="${escapeHtmlAttr(p.catKey)}" data-id="${p.id}" data-name="${escapeHtmlAttr(p.name)}" data-cat-name="${escapeHtmlAttr(p.category)}" data-price="${p.price}">
             <div class="product-visual-box ${tint}" style="position: relative; overflow: hidden;">
-              ${p.foto_url ? `<img src="${p.foto_url}" alt="${escapeHtmlAttr(p.name)}" loading="lazy" decoding="async" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
+              ${p.foto_url ? `<img src="${escapeHtmlAttr(p.foto_url)}" alt="${escapeHtmlAttr(p.name)}" loading="lazy" decoding="async" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">` : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3c0 .77.29 1.48.77 2L2 14l3 3 7-5 7 5 3-3-7.77-7A3 3 0 0 0 15 5a3 3 0 0 0-3-3z"></path></svg>`}
               ${isRentedOrMaintenance ? `<span class="product-stock-badge" style="z-index: 2; background: ${p.status === 'maintenance' ? '#f59e0b' : '#ef4444'}; color: #fff;">${badgeLabel}</span>` : ''}
             </div>
             <div class="product-info-block">
-              <span class="product-cat-tag">${p.category}</span>
-              <h4 class="product-name-txt" title="${escapeHtmlAttr(p.name)}">${p.name}</h4>
-              <span class="product-grade-txt">${p.grade}</span>
+              <span class="product-cat-tag">${escapeHtmlAttr(p.category)}</span>
+              <h4 class="product-name-txt" title="${escapeHtmlAttr(p.name)}">${escapeHtmlAttr(p.name)}</h4>
+              <span class="product-grade-txt">${escapeHtmlAttr(p.grade)}</span>
               <!-- Indikator Unit Tersedia -->
               <div style="margin-top: 5px; font-size: 11px; font-weight: 600; color: ${availUnits.length > 0 ? '#059669' : '#dc2626'}; display: flex; align-items: center; gap: 4px;">
                 <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${availUnits.length > 0 ? '#10b981' : '#ef4444'};"></span>
@@ -879,8 +880,8 @@
         if (res.status === 'success' && res.data && res.data.length > 0) {
           oganDistrictsList = res.data;
           kecSelect.innerHTML = res.data.map(d => `
-            <option value="${d.id}" data-name="${d.name}" ${d.name.toLowerCase() === 'purwakarta' ? 'selected' : ''}>
-              ${d.label || ('Kecamatan ' + d.name)}
+            <option value="${escapeHtmlAttr(d.id)}" data-name="${escapeHtmlAttr(d.name)}" ${String(d.name).toLowerCase() === 'purwakarta' ? 'selected' : ''}>
+              ${escapeHtmlAttr(d.label || ('Kecamatan ' + d.name))}
             </option>
           `).join('');
 
@@ -911,8 +912,8 @@
         const res = await SanggaraAPI.getVillages(districtId);
         if (res.status === 'success' && res.data && res.data.length > 0) {
           kelSelect.innerHTML = res.data.map(v => {
-            const isNagriKaler = v.name.toLowerCase() === 'nagri kaler';
-            return `<option value="${v.name}" ${isNagriKaler ? 'selected' : ''}>${v.label || v.name}</option>`;
+            const isNagriKaler = String(v.name).toLowerCase() === 'nagri kaler';
+            return `<option value="${escapeHtmlAttr(v.name)}" ${isNagriKaler ? 'selected' : ''}>${escapeHtmlAttr(v.label || v.name)}</option>`;
           }).join('');
 
           if (!kelSelect.value && res.data[0]) {

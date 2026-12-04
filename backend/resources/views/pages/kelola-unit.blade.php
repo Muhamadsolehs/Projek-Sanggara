@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Kelola Unit Barang - Sanggara Management System</title>
@@ -584,8 +585,14 @@
         }
       } catch (err) {
         console.error(err);
-        tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">Gagal memuat unit: ${err.message}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:30px; color:#ef4444;">Gagal memuat unit: ${escapeHtml(err.message)}</td></tr>`;
       }
+    }
+
+    function handleHapusUnitById(idUnit) {
+      const u = allUnitsData.find(item => Number(item.id_unit) === Number(idUnit));
+      const prodName = u && u.produk ? u.produk.nama_produk : '';
+      handleHapusUnit(idUnit, u ? u.kode_unit : `#${idUnit}`, prodName);
     }
 
     function renderUnitsTable(units) {
@@ -599,8 +606,10 @@
       units.forEach((u, index) => {
         const prod = u.produk || {};
         const kat = prod.kategori || {};
-        const statusClass = `badge-${(u.status || 'tersedia').toLowerCase()}`;
-        const kondisiClass = `kondisi-${(u.kondisi || 'baik').toLowerCase()}`;
+        const safeStatusKey = String(u.status || 'tersedia').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const safeKondisiKey = String(u.kondisi || 'baik').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const statusClass = `badge-${safeStatusKey}`;
+        const kondisiClass = `kondisi-${safeKondisiKey}`;
 
         let statusLabel = u.status;
         if (u.status === 'tersedia') statusLabel = 'Tersedia (Siap)';
@@ -614,34 +623,34 @@
           <tr>
             <td style="text-align: center; color: #64748b; font-weight: 500;">${index + 1}</td>
             <td>
-              <span class="unit-code-pill">${u.kode_unit}</span>
+              <span class="unit-code-pill">${escapeHtml(u.kode_unit)}</span>
             </td>
             <td>
-              <div style="font-weight: 600; color: #0f172a;">${prod.nama_produk || '-'}</div>
-              <div style="font-size: 11.5px; color: #64748b;">${kat.nama_kategori || 'Umum'} &bull; ${prod.kualitas || 'Standar'}</div>
+              <div style="font-weight: 600; color: #0f172a;">${escapeHtml(prod.nama_produk || '-')}</div>
+              <div style="font-size: 11.5px; color: #64748b;">${escapeHtml(kat.nama_kategori || 'Umum')} &bull; ${escapeHtml(prod.kualitas || 'Standar')}</div>
             </td>
             <td>
-              <span style="font-weight: 600; color: #1e293b;">${u.nama_unit || `Unit ${u.nomor_unit}`}</span>
-              <div style="font-size: 11px; color: #94a3b8;">No. ${u.nomor_unit}</div>
+              <span style="font-weight: 600; color: #1e293b;">${escapeHtml(u.nama_unit || `Unit ${u.nomor_unit}`)}</span>
+              <div style="font-size: 11px; color: #94a3b8;">No. ${Number(u.nomor_unit || 0)}</div>
             </td>
             <td>
-              <div style="color: #334155; font-size: 12.5px;">${u.detail_spesifikasi || '<span style="color:#cbd5e1;">-</span>'}</div>
+              <div style="color: #334155; font-size: 12.5px;">${u.detail_spesifikasi ? escapeHtml(u.detail_spesifikasi) : '<span style="color:#cbd5e1;">-</span>'}</div>
             </td>
             <td style="text-align: center;">
-              <span class="kondisi-badge ${kondisiClass}">${u.kondisi || 'Baik'}</span>
+              <span class="kondisi-badge ${kondisiClass}">${escapeHtml(u.kondisi || 'Baik')}</span>
             </td>
             <td style="text-align: center;">
               <span class="unit-badge ${statusClass}">
                 <span style="width: 6px; height: 6px; border-radius: 50%; background: currentColor;"></span>
-                <span>${statusLabel}</span>
+                <span>${escapeHtml(statusLabel)}</span>
               </span>
             </td>
             <td style="text-align: center;">
               <div class="table-action-btns">
-                <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditUnitModal(${u.id_unit})" title="Edit Unit" aria-label="Edit">
+                <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditUnitModal(${Number(u.id_unit)})" title="Edit Unit" aria-label="Edit">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                 </button>
-                <button type="button" class="btn-action-icon btn-action-delete" onclick="handleHapusUnit(${u.id_unit}, '${u.kode_unit}', '${prod.nama_produk}')" title="Hapus Unit" aria-label="Hapus">
+                <button type="button" class="btn-action-icon btn-action-delete" onclick="handleHapusUnitById(${Number(u.id_unit)})" title="Hapus Unit" aria-label="Hapus">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                 </button>
               </div>

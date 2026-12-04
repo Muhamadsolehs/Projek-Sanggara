@@ -258,8 +258,8 @@ function renderHeroDeck(index) {
   }
   if (catEl) catEl.textContent = data.category;
   if (nameEl) nameEl.textContent = data.name;
-  if (descEl) descEl.innerHTML = data.desc;
-  if (statusEl) statusEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${data.statusText}</span>`;
+  if (descEl) descEl.textContent = data.desc || '';
+  if (statusEl) statusEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg> <span>${escapeHtmlAttr(data.statusText)}</span>`;
   if (dpEl) dpEl.textContent = `DP 25% (${formatRupiah(data.dp)})`;
 
   if (stepAmbil) stepAmbil.textContent = data.stepper.ambil;
@@ -651,8 +651,8 @@ function populateDialogProductSelect() {
   select.innerHTML = `
     <option value="" disabled selected>-- Pilih Busana Koleksi --</option>
     ${catalogProducts.map(p => `
-      <option value="${p.id_produk}" data-price="${p.harga_sewa}">
-        ${p.nama_produk} — ${formatRupiah(p.harga_sewa)}/hari
+      <option value="${Number(p.id_produk)}" data-price="${Number(p.harga_sewa || 0)}">
+        ${escapeHtmlAttr(p.nama_produk)} — ${formatRupiah(p.harga_sewa)}/hari
       </option>
     `).join('')}
   `;

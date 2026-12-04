@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Produk - Sanggara Management System</title>
@@ -346,6 +347,11 @@
       try {
         const res = await SanggaraAPI.getProduk(params);
         if (res.status === 'success' && res.data && res.data.length > 0) {
+    function deleteProdukById(idProduk) {
+      const p = rawProdukList.find(item => Number(item.id_produk) === Number(idProduk));
+      deleteProdukAction(idProduk, p ? p.nama_produk : `#${idProduk}`);
+    }
+
           rawProdukList = res.data;
           if (emptyState) emptyState.style.display = 'none';
           tbody.innerHTML = res.data.map((p, idx) => {
@@ -356,21 +362,21 @@
             <tr>
               <td style="font-weight: 600; color: #666; text-align: center;">${idx + 1}</td>
               <td>
-                <div style="font-weight: 600; color: #1e293b;">${p.nama_produk}</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">${p.kode_produk}</div>
+                <div style="font-weight: 600; color: #1e293b;">${escapeHtml(p.nama_produk)}</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">${escapeHtml(p.kode_produk)}</div>
               </td>
-              <td><span class="badge badge-info" style="font-size: 11.5px;">${p.kategori}</span></td>
-              <td style="font-size: 12.5px; color: #475569;">${p.kualitas}</td>
+              <td><span class="badge badge-info" style="font-size: 11.5px;">${escapeHtml(p.kategori)}</span></td>
+              <td style="font-size: 12.5px; color: #475569;">${escapeHtml(p.kualitas)}</td>
               <td>
-                <div style="width: 36px; height: 36px; border-radius: 6px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #e2e8f0; cursor: pointer;" onclick="viewProduk(${p.id_produk})">
-                  <img src="${p.foto_url || '../image/logo.png'}" alt="Foto" style="width: 100%; height: 100%; object-fit: ${p.foto_url ? 'cover' : 'contain'};">
+                <div style="width: 36px; height: 36px; border-radius: 6px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #e2e8f0; cursor: pointer;" onclick="viewProduk(${Number(p.id_produk)})">
+                  <img src="${escapeHtml(p.foto_url || '../image/logo.png')}" alt="Foto" style="width: 100%; height: 100%; object-fit: ${p.foto_url ? 'cover' : 'contain'};">
                 </div>
               </td>
-              <td style="font-weight: 700; color: #00b87c; font-size: 13.5px;">${p.harga_formatted}</td>
+              <td style="font-weight: 700; color: #00b87c; font-size: 13.5px;">${escapeHtml(p.harga_formatted)}</td>
               <td>
-                <div style="font-weight: 700; color: #1e293b; font-size: 13px;">${p.stok_siap} / ${p.stok_total || (p.units ? p.units.length : 3)} Unit</div>
+                <div style="font-weight: 700; color: #1e293b; font-size: 13px;">${Number(p.stok_siap || 0)} / ${Number(p.stok_total || (p.units ? p.units.length : 3))} Unit</div>
                 <div style="font-size: 11px; color: ${p.stok_siap > 0 ? '#059669' : '#dc2626'}; font-weight: 600;">
-                  ${p.stok_siap > 0 ? `${p.stok_siap} Tersedia` : 'Semua Disewa'}
+                  ${p.stok_siap > 0 ? `${Number(p.stok_siap)} Tersedia` : 'Semua Disewa'}
                 </div>
               </td>
               <td>
@@ -381,15 +387,15 @@
               <td style="text-align: center;">
                 <div class="table-action-btns">
                   <!-- Tombol Lihat -->
-                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewProduk(${p.id_produk})" title="Lihat Detail Produk" aria-label="Lihat">
+                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewProduk(${Number(p.id_produk)})" title="Lihat Detail Produk" aria-label="Lihat">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
                   <!-- Tombol Edit -->
-                  <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditProdukModal(${p.id_produk})" title="Edit Produk" aria-label="Edit">
+                  <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditProdukModal(${Number(p.id_produk)})" title="Edit Produk" aria-label="Edit">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                   </button>
                   <!-- Tombol Hapus -->
-                  <button type="button" class="btn-action-icon btn-action-delete" onclick="deleteProdukAction(${p.id_produk}, '${p.nama_produk.replace(/'/g, "\\'")}')" title="Hapus Produk" aria-label="Hapus">
+                  <button type="button" class="btn-action-icon btn-action-delete" onclick="deleteProdukById(${Number(p.id_produk)})" title="Hapus Produk" aria-label="Hapus">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                   </button>
                 </div>
@@ -508,9 +514,9 @@
               return `
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
                   <div>
-                    <span style="font-weight: 700; font-size: 12.5px; color: #1e293b;">${u.nama_unit || 'Unit ' + u.nomor_unit}</span>
-                    <span style="font-size: 11px; color: #64748b; margin-left: 4px;">(${u.kode_unit || '-'})</span>
-                    <div style="font-size: 11.5px; color: #475569;">${u.detail_spesifikasi || '-'} &bull; Kondisi: <strong>${u.kondisi || 'Baik'}</strong></div>
+                    <span style="font-weight: 700; font-size: 12.5px; color: #1e293b;">${escapeHtml(u.nama_unit || 'Unit ' + u.nomor_unit)}</span>
+                    <span style="font-size: 11px; color: #64748b; margin-left: 4px;">(${escapeHtml(u.kode_unit || '-')})</span>
+                    <div style="font-size: 11.5px; color: #475569;">${escapeHtml(u.detail_spesifikasi || '-')} &bull; Kondisi: <strong>${escapeHtml(u.kondisi || 'Baik')}</strong></div>
                   </div>
                   <span class="badge ${uBadgeClass}" style="font-size: 10.5px;">${uBadgeLabel}</span>
                 </div>

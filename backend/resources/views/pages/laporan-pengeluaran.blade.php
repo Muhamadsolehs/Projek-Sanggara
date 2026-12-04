@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Pengeluaran - Sanggara Management System</title>
@@ -204,29 +205,34 @@
         return;
       }
 
+    function deletePengeluaranById(idPengeluaran) {
+      const item = allPengeluaran.find(p => Number(p.id_pengeluaran) === Number(idPengeluaran));
+      deletePengeluaranAction(idPengeluaran, item ? item.no_transaksi : `#${idPengeluaran}`);
+    }
+
       tbody.innerHTML = list.map(item => `
         <tr>
-          <td style="font-weight: 700; color: #ef4444;">${item.no_transaksi}</td>
-          <td style="color: #475569; font-size: 13px;">${item.tanggal}</td>
-          <td><span class="badge badge-info" style="font-size: 11.5px;">${item.kategori_beban || '-'}</span></td>
-          <td class="nominal-expense" style="font-weight: 700; color: #ef4444;">${item.nominal_formatted || ('Rp ' + Number(item.nominal).toLocaleString('id-ID'))}</td>
+          <td style="font-weight: 700; color: #ef4444;">${escapeHtml(item.no_transaksi)}</td>
+          <td style="color: #475569; font-size: 13px;">${escapeHtml(item.tanggal)}</td>
+          <td><span class="badge badge-info" style="font-size: 11.5px;">${escapeHtml(item.kategori_beban || '-')}</span></td>
+          <td class="nominal-expense" style="font-weight: 700; color: #ef4444;">${escapeHtml(item.nominal_formatted || ('Rp ' + Number(item.nominal).toLocaleString('id-ID')))}</td>
           <td>
-            <span class="badge" style="background:#f1f5f9; color:#475569; font-size: 11.5px;">${item.metode_pembayaran || 'TUNAI'}</span>
+            <span class="badge" style="background:#f1f5f9; color:#475569; font-size: 11.5px;">${escapeHtml(item.metode_pembayaran || 'TUNAI')}</span>
           </td>
-          <td style="font-weight: 600; color: #334155; font-size: 12.5px;">${item.pic_staf || '-'}</td>
-          <td style="color: #64748b; font-size: 12.5px;">${item.keterangan || '-'}</td>
+          <td style="font-weight: 600; color: #334155; font-size: 12.5px;">${escapeHtml(item.pic_staf || '-')}</td>
+          <td style="color: #64748b; font-size: 12.5px;">${escapeHtml(item.keterangan || '-')}</td>
           <td style="text-align: center;">
             <div class="table-action-btns">
               <!-- Tombol Lihat -->
-              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPengeluaran(${item.id_pengeluaran})" title="Lihat Detail Pengeluaran" aria-label="Lihat">
+              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPengeluaran(${Number(item.id_pengeluaran)})" title="Lihat Detail Pengeluaran" aria-label="Lihat">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </button>
               <!-- Tombol Edit -->
-              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPengeluaranModal(${item.id_pengeluaran})" title="Edit Pengeluaran" aria-label="Edit">
+              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPengeluaranModal(${Number(item.id_pengeluaran)})" title="Edit Pengeluaran" aria-label="Edit">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
               </button>
               <!-- Tombol Hapus -->
-              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePengeluaranAction(${item.id_pengeluaran}, '${item.no_transaksi}')" title="Hapus Pengeluaran" aria-label="Hapus">
+              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePengeluaranById(${Number(item.id_pengeluaran)})" title="Hapus Pengeluaran" aria-label="Hapus">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
               </button>
             </div>

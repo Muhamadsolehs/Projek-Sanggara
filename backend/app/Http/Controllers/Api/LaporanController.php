@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use App\Models\LaporanPemasukan;
 use App\Models\LaporanPengeluaran;
 use App\Models\User;
@@ -91,7 +92,7 @@ class LaporanController extends Controller
                 'kategori_pemasukan' => 'required|string|max:80',
                 'nominal' => 'required|numeric|min:0',
                 'metode_pembayaran' => 'required|string|in:TUNAI,BANK,QRIS',
-                'keterangan' => 'nullable|string',
+                'keterangan' => 'nullable|string|max:500',
             ]);
 
             $validated['no_transaksi'] = 'BKM-' . rand(10000, 99999);
@@ -104,6 +105,8 @@ class LaporanController extends Controller
                 'message' => 'Catatan pemasukan kas berhasil ditambahkan',
                 'data' => $pemasukan
             ], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -122,7 +125,7 @@ class LaporanController extends Controller
                 'kategori_pemasukan' => 'sometimes|required|string|max:80',
                 'nominal' => 'sometimes|required|numeric|min:0',
                 'metode_pembayaran' => 'sometimes|required|string|in:TUNAI,BANK,QRIS',
-                'keterangan' => 'nullable|string',
+                'keterangan' => 'nullable|string|max:500',
             ]);
 
             $p->update($validated);
@@ -132,6 +135,8 @@ class LaporanController extends Controller
                 'message' => 'Catatan pemasukan berhasil diperbarui',
                 'data' => $p
             ]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -232,7 +237,7 @@ class LaporanController extends Controller
                 'nominal' => 'required|numeric|min:0',
                 'metode_pembayaran' => 'required|string|in:TUNAI,BANK,QRIS',
                 'pic_staf' => 'required|string|max:100',
-                'keterangan' => 'nullable|string',
+                'keterangan' => 'nullable|string|max:500',
             ]);
 
             $validated['no_transaksi'] = 'BKK-' . rand(10000, 99999);
@@ -243,6 +248,8 @@ class LaporanController extends Controller
                 'message' => 'Catatan pengeluaran berhasil ditambahkan',
                 'data' => $pengeluaran
             ], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -262,7 +269,7 @@ class LaporanController extends Controller
                 'nominal' => 'sometimes|required|numeric|min:0',
                 'metode_pembayaran' => 'sometimes|required|string|in:TUNAI,BANK,QRIS',
                 'pic_staf' => 'sometimes|required|string|max:100',
-                'keterangan' => 'nullable|string',
+                'keterangan' => 'nullable|string|max:500',
             ]);
 
             $p->update($validated);
@@ -272,6 +279,8 @@ class LaporanController extends Controller
                 'message' => 'Catatan pengeluaran berhasil diperbarui',
                 'data' => $p
             ]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',

@@ -52,6 +52,7 @@ class ProdukController extends Controller
                     'nama_produk' => $p->nama_produk,
                     'kategori' => $p->kategori ? $p->kategori->nama_kategori : '-',
                     'kualitas' => $p->kualitas,
+                    'deskripsi' => $p->deskripsi,
                     'harga_sewa' => (float)$p->harga_sewa,
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
                     'denda_per_hari' => (float)$p->denda_per_hari,
@@ -93,16 +94,17 @@ class ProdukController extends Controller
     {
         try {
             $rules = [
+                'kode_produk' => 'nullable|string|max:40',
                 'nama_produk' => 'required|string|max:150',
                 'id_kategori' => 'nullable|integer',
-                'kategori' => 'nullable|string',
+                'kategori' => 'nullable|string|max:100',
                 'kualitas' => 'nullable|string|max:60',
                 'harga_sewa' => 'required|numeric|min:0',
                 'denda_per_hari' => 'nullable|numeric|min:0',
                 'stok_total' => 'nullable|integer|min:0',
                 'stok_siap' => 'nullable|integer|min:0',
-                'status' => 'nullable|string',
-                'deskripsi' => 'nullable|string',
+                'status' => 'nullable|string|in:tersedia,habis,disewa,maintenance',
+                'deskripsi' => 'nullable|string|max:2000',
             ];
             if ($request->hasFile('foto_produk')) {
                 $rules['foto_produk'] = 'required|file|image|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:2048';
@@ -110,25 +112,24 @@ class ProdukController extends Controller
             $validated = $request->validate($rules);
 
             // Auto-resolve id_kategori jika dikirim nama atau slug
-            if (empty($validated['id_kategori']) && !empty($request->kategori)) {
-                $kat = \App\Models\Kategori::where('nama_kategori', 'like', "%{$request->kategori}%")
-                    ->orWhere('slug', 'like', "%{$request->kategori}%")
+            if (empty($validated['id_kategori']) && !empty($validated['kategori'])) {
+                $kat = \App\Models\Kategori::where('nama_kategori', 'like', "%{$validated['kategori']}%")
+                    ->orWhere('slug', 'like', "%{$validated['kategori']}%")
                     ->first();
                 if ($kat) {
                     $validated['id_kategori'] = $kat->id_kategori;
                 }
             }
+            unset($validated['kategori']);
             if (empty($validated['id_kategori'])) {
                 $firstKat = \App\Models\Kategori::first();
                 $validated['id_kategori'] = $firstKat ? $firstKat->id_kategori : 1;
             }
 
             // Auto-generate kode_produk jika kosong
-            if (empty($request->kode_produk)) {
+            if (empty($validated['kode_produk'])) {
                 $nextId = (Produk::max('id_produk') ?? 0) + 1;
                 $validated['kode_produk'] = 'PRD-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
-            } else {
-                $validated['kode_produk'] = $request->kode_produk;
             }
 
             $validated['status'] = !empty($validated['status']) ? strtolower($validated['status']) : 'tersedia';
@@ -198,6 +199,7 @@ class ProdukController extends Controller
                     'kategori' => $p->kategori ? $p->kategori->nama_kategori : '-',
                     'nama_produk' => $p->nama_produk,
                     'kualitas' => $p->kualitas,
+                    'deskripsi' => $p->deskripsi,
                     'harga_sewa' => (float)$p->harga_sewa,
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
                     'denda_per_hari' => (float)$p->denda_per_hari,
@@ -240,6 +242,8 @@ class ProdukController extends Controller
                 'id_kategori' => 'sometimes|nullable|integer',
                 'kualitas' => 'sometimes|nullable|string|max:60',
                 'harga_sewa' => 'sometimes|required|numeric|min:0',
+                'denda_per_hari' => 'sometimes|nullable|numeric|min:0',
+                'deskripsi' => 'sometimes|nullable|string|max:2000',
                 'status' => 'sometimes|required|string|in:tersedia,habis,disewa,maintenance',
                 'foto_produk' => $request->hasFile('foto_produk')
                     ? 'required|file|image|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:2048'
@@ -264,6 +268,7 @@ class ProdukController extends Controller
                     'nama_produk' => $p->nama_produk,
                     'kategori' => $p->kategori ? $p->kategori->nama_kategori : '-',
                     'kualitas' => $p->kualitas,
+                    'deskripsi' => $p->deskripsi,
                     'harga_sewa' => (float)$p->harga_sewa,
                     'harga_formatted' => 'Rp ' . number_format($p->harga_sewa, 0, ',', '.'),
                     'stok_total' => $p->stok_total,
@@ -343,7 +348,7 @@ class ProdukController extends Controller
         try {
             $p = Produk::findOrFail($id);
             $validated = $request->validate([
-                'nomor_unit' => 'nullable|integer',
+                'nomor_unit' => 'nullable|integer|min:1|max:9999',
                 'nama_unit' => 'nullable|string|max:60',
                 'detail_spesifikasi' => 'nullable|string|max:150',
                 'kondisi' => 'nullable|string|max:60',
@@ -364,6 +369,8 @@ class ProdukController extends Controller
             $p->syncStokFromUnits();
 
             return response()->json(['status' => 'success', 'data' => $unit], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
@@ -386,6 +393,8 @@ class ProdukController extends Controller
             }
 
             return response()->json(['status' => 'success', 'data' => $unit]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }

@@ -516,33 +516,40 @@
           iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="18" height="18" rx="2"></rect><polyline points="9 11 12 14 22 4"></polyline></svg>`;
         }
 
+        const esc = typeof window.escapeHtml === 'function'
+          ? window.escapeHtml
+          : (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const safeLevel = ['danger', 'warning', 'info', 'success'].includes(String(notif.level || '')) ? String(notif.level) : 'info';
+        const safeBookingId = Number(notif.id_booking) || 0;
+        const safeKategori = esc(String(notif.kategori || 'pengingat_jadwal').replace(/[^a-zA-Z0-9_-]/g, ''));
+
         const actionText = notif.kategori === 'overdue' || notif.kategori === 'pengembalian' 
           ? 'Proses Pengembalian Barang &rarr;' 
           : 'Lihat Detail & Serah Terima &rarr;';
 
         const actionUrl = notif.kategori === 'overdue' || notif.kategori === 'pengembalian'
-          ? `booking-tabel.html?aksi=kembali&id=${notif.id_booking}`
-          : `booking-tabel.html?id=${notif.id_booking}`;
+          ? `booking-tabel.html?aksi=kembali&id=${safeBookingId}`
+          : `booking-tabel.html?id=${safeBookingId}`;
 
         html += `
-          <div class="notif-card-item level-${notif.level}">
-            <div class="notif-icon-circle icon-circle-${notif.level}">
+          <div class="notif-card-item level-${safeLevel}">
+            <div class="notif-icon-circle icon-circle-${safeLevel}">
               ${iconSvg}
             </div>
             <div class="notif-content-block">
               <div class="notif-item-header">
-                <span class="notif-tag-pill tag-${notif.level}">${notif.kategori_label}</span>
-                <span style="font-size: 10.5px; color: #94a3b8; font-weight: 500;">${notif.tanggal_target_formatted}</span>
+                <span class="notif-tag-pill tag-${safeLevel}">${esc(notif.kategori_label)}</span>
+                <span style="font-size: 10.5px; color: #94a3b8; font-weight: 500;">${esc(notif.tanggal_target_formatted)}</span>
               </div>
-              <h5 class="notif-item-title">${notif.judul}</h5>
-              <p class="notif-item-text">${notif.pesan}</p>
+              <h5 class="notif-item-title">${esc(notif.judul)}</h5>
+              <p class="notif-item-text">${esc(notif.pesan)}</p>
               <div class="notif-item-meta">
-                <span>Nota: <strong>${notif.no_nota || '-'}</strong></span>
-                <span>Telp: <strong>${notif.no_telepon || '-'}</strong></span>
+                <span>Nota: <strong>${esc(notif.no_nota || '-')}</strong></span>
+                <span>Telp: <strong>${esc(notif.no_telepon || '-')}</strong></span>
               </div>
               <div class="notif-actions-row">
                 <a href="${actionUrl}" class="notif-action-link">${actionText}</a>
-                ${notif.id_booking ? `<button type="button" class="btn-notif-wa" onclick="SanggaraNotifikasi.kirimWa(${notif.id_booking}, this, '${notif.kategori || 'pengingat_jadwal'}')">Kirim WA</button>` : ''}
+                ${safeBookingId ? `<button type="button" class="btn-notif-wa" onclick="SanggaraNotifikasi.kirimWa(${safeBookingId}, this, '${safeKategori}')">Kirim WA</button>` : ''}
               </div>
             </div>
           </div>

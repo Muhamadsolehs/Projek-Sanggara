@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Analisa Pelanggan - Sanggara Management System</title>
@@ -297,15 +298,15 @@
         const barLabel = item.total_booking > 0 ? `${item.persentase_pasar}%` : '';
 
         return `
-          <div class="kec-bar-item" style="${isHighlight ? 'background-color: #ecfdf5; padding: 6px 10px; border-radius: 8px; border: 1px solid #a7f3d0;' : ''}" title="${item.nama_kecamatan}: ${item.total_booking} booking (${item.total_omset_formatted})">
-            <span class="kec-rank-num">#${item.rank}</span>
-            <span class="kec-name" style="${isHighlight ? 'color: #00b87c; font-weight: 700;' : ''}">${item.nama_singkat}</span>
+          <div class="kec-bar-item" style="${isHighlight ? 'background-color: #ecfdf5; padding: 6px 10px; border-radius: 8px; border: 1px solid #a7f3d0;' : ''}" title="${escapeHtml(item.nama_kecamatan)}: ${Number(item.total_booking || 0)} booking (${escapeHtml(item.total_omset_formatted)})">
+            <span class="kec-rank-num">#${Number(item.rank || 0)}</span>
+            <span class="kec-name" style="${isHighlight ? 'color: #00b87c; font-weight: 700;' : ''}">${escapeHtml(item.nama_singkat)}</span>
             <div class="kec-track">
-              <div class="kec-fill" style="width: ${displayWidth}; background-color: ${item.bar_color};">
-                ${barLabel}
+              <div class="kec-fill" style="width: ${displayWidth}; background-color: ${escapeHtml(item.bar_color || '#00b87c')};">
+                ${escapeHtml(barLabel)}
               </div>
             </div>
-            <span class="kec-count">${item.total_booking} sewa</span>
+            <span class="kec-count">${Number(item.total_booking || 0)} sewa</span>
           </div>
         `;
       }).join('');
@@ -336,10 +337,10 @@
       legendContainer.innerHTML = sebaran.map(z => `
         <div class="donut-legend-item">
           <div class="donut-legend-label">
-            <span class="legend-dot" style="background: ${z.color};"></span>
-            <span>${z.zona} (${z.kecamatan_count} Kec)</span>
+            <span class="legend-dot" style="background: ${escapeHtml(z.color || '#00b87c')};"></span>
+            <span>${escapeHtml(z.zona)} (${Number(z.kecamatan_count || 0)} Kec)</span>
           </div>
-          <span class="donut-legend-val">${z.booking_count} (${z.persentase}%)</span>
+          <span class="donut-legend-val">${Number(z.booking_count || 0)} (${Number(z.persentase || 0)}%)</span>
         </div>
       `).join('');
 
@@ -371,15 +372,15 @@
       container.innerHTML = top3.map((t, idx) => `
         <div class="top3-item-card">
           <div class="top3-left">
-            <div class="top3-badge-circle badge-rank-${t.rank}">${t.rank}</div>
+            <div class="top3-badge-circle badge-rank-${Number(t.rank || 0)}">${Number(t.rank || 0)}</div>
             <div>
-              <div class="top3-info-title">${t.nama_kecamatan}</div>
-              <div class="top3-info-sub">${t.busana_favorit}</div>
+              <div class="top3-info-title">${escapeHtml(t.nama_kecamatan)}</div>
+              <div class="top3-info-sub">${escapeHtml(t.busana_favorit)}</div>
             </div>
           </div>
           <div class="top3-right">
-            <div class="top3-booking-num">${t.total_booking} Booking</div>
-            <div class="top3-revenue">${t.total_omset_formatted}</div>
+            <div class="top3-booking-num">${Number(t.total_booking || 0)} Booking</div>
+            <div class="top3-revenue">${escapeHtml(t.total_omset_formatted)}</div>
           </div>
         </div>
       `).join('');

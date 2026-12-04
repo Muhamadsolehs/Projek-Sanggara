@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Tambah Pelanggan - Sanggara Management System</title>
@@ -103,8 +104,8 @@
         if (res.status === 'success' && res.data && res.data.length > 0) {
           oganDistrictsList = res.data;
           kecSelect.innerHTML = '<option value="" disabled>Pilih Kecamatan</option>' + res.data.map(d => `
-            <option value="${d.id}" data-name="${d.name}" ${d.name.toLowerCase() === 'purwakarta' ? 'selected' : ''}>
-              ${d.label || ('Kecamatan ' + d.name)}
+            <option value="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}" ${String(d.name).toLowerCase() === 'purwakarta' ? 'selected' : ''}>
+              ${escapeHtml(d.label || ('Kecamatan ' + d.name))}
             </option>
           `).join('');
 
@@ -170,8 +171,8 @@
         const res = await SanggaraAPI.getVillages(districtId);
         if (res.status === 'success' && res.data && res.data.length > 0) {
           kelSelect.innerHTML = '<option value="" disabled ' + (!preSelectedName ? 'selected' : '') + '>Pilih Kelurahan / Desa</option>' + res.data.map(v => {
-            const isSelected = preSelectedName ? (v.name.toLowerCase() === preSelectedName.toLowerCase()) : false;
-            return `<option value="${v.name}" ${isSelected ? 'selected' : ''}>${v.label || v.name}</option>`;
+            const isSelected = preSelectedName ? (String(v.name).toLowerCase() === preSelectedName.toLowerCase()) : false;
+            return `<option value="${escapeHtml(v.name)}" ${isSelected ? 'selected' : ''}>${escapeHtml(v.label || v.name)}</option>`;
           }).join('');
 
           if (!preSelectedName && res.data[0]) {

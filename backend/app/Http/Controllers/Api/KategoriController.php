@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use App\Models\Kategori;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -73,7 +74,7 @@ class KategoriController extends Controller
             $validated = $request->validate([
                 'nama_kategori' => 'required|string|max:100',
                 'slug' => 'nullable|string|max:120',
-                'deskripsi' => 'nullable|string',
+                'deskripsi' => 'nullable|string|max:1000',
             ]);
 
             if (empty($validated['slug'])) {
@@ -87,6 +88,8 @@ class KategoriController extends Controller
                 'message' => 'Kategori berhasil ditambahkan',
                 'data' => $k
             ], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -103,7 +106,7 @@ class KategoriController extends Controller
             $validated = $request->validate([
                 'nama_kategori' => 'sometimes|required|string|max:100',
                 'slug' => 'nullable|string|max:120',
-                'deskripsi' => 'nullable|string',
+                'deskripsi' => 'nullable|string|max:1000',
             ]);
 
             if (isset($validated['nama_kategori']) && empty($validated['slug'])) {
@@ -117,6 +120,8 @@ class KategoriController extends Controller
                 'message' => 'Kategori berhasil diperbarui',
                 'data' => $k
             ]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',

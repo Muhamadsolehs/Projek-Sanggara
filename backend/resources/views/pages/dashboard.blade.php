@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Dashboard - Sanggara Management System</title>
@@ -440,15 +441,15 @@
               chartContainer.innerHTML = res.data.arus_kas_12_bulan.map(m => `
                 <div class="chart-month-col">
                   <div class="shadcn-chart-tooltip">
-                    <div class="shadcn-tooltip-title">${m.nama_bulan} ${curYear}</div>
-                    <div class="shadcn-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>${m.pemasukan_formatted}</strong></div>
-                    <div class="shadcn-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>${m.pengeluaran_formatted}</strong></div>
+                    <div class="shadcn-tooltip-title">${escapeHtml(m.nama_bulan)} ${curYear}</div>
+                    <div class="shadcn-tooltip-row"><span style="color:#34d399;">●</span> Masuk: <strong>${escapeHtml(m.pemasukan_formatted)}</strong></div>
+                    <div class="shadcn-tooltip-row"><span style="color:#fb7185;">●</span> Keluar: <strong>${escapeHtml(m.pengeluaran_formatted)}</strong></div>
                   </div>
                   <div class="bars-pair">
-                    <div class="bar bar-green" style="height: ${m.bar_in_height}px;"></div>
-                    <div class="bar bar-red" style="height: ${m.bar_out_height}px;"></div>
+                    <div class="bar bar-green" style="height: ${Number(m.bar_in_height || 0)}px;"></div>
+                    <div class="bar bar-red" style="height: ${Number(m.bar_out_height || 0)}px;"></div>
                   </div>
-                  <span class="month-label">${m.nama_bulan}</span>
+                  <span class="month-label">${escapeHtml(m.nama_bulan)}</span>
                 </div>
               `).join('');
             }
@@ -466,8 +467,8 @@
                 return `
                   <div class="rank-item">
                     <div class="rank-item-header">
-                      <span class="rank-name">#${idx + 1} ${k.nama_kecamatan}</span>
-                      <span class="rank-stat">${count} booking (${k.persentase_pasar || 0}%)</span>
+                      <span class="rank-name">#${idx + 1} ${escapeHtml(k.nama_kecamatan)}</span>
+                      <span class="rank-stat">${count} booking (${Number(k.persentase_pasar || 0)}%)</span>
                     </div>
                     <div class="progress-track">
                       <div class="progress-fill ${colorClass}" style="width: ${percent}%;"></div>

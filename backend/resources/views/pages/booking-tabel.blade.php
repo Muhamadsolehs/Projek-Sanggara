@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Booking - Sanggara Management System</title>
@@ -761,48 +762,54 @@
           if (emptyState) emptyState.style.display = 'none';
           if (countInfo) countInfo.innerHTML = `Total Booking: <strong>${res.data.length}</strong>`;
 
+    function openDeleteBookingById(idBooking) {
+      const b = rawBookingList.find(item => Number(item.id_booking) === Number(idBooking));
+      const label = b ? `#${String(b.no_booking).padStart(4, '0')} - ${b.nama_konsumen || ''}` : `#${idBooking}`;
+      openDeleteBookingModal(idBooking, label);
+    }
+
           tbody.innerHTML = res.data.map((b, idx) => `
             <tr>
               <td style="font-weight: 600; color: #666; text-align: center;">${idx + 1}</td>
               <td>
-                <div style="font-weight: 700; color: #00b87c;">#${String(b.no_booking).padStart(4, '0')}</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">${b.no_nota || '-'}</div>
+                <div style="font-weight: 700; color: #00b87c;">#${String(Number(b.no_booking || 0)).padStart(4, '0')}</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">${escapeHtml(b.no_nota || '-')}</div>
               </td>
               <td>
-                <div style="font-weight: 600; color: #1e293b;">${b.nama_konsumen}</div>
-                <div style="font-size: 11.5px; color: #64748b;">${b.telepon || '-'}</div>
+                <div style="font-weight: 600; color: #1e293b;">${escapeHtml(b.nama_konsumen)}</div>
+                <div style="font-size: 11.5px; color: #64748b;">${escapeHtml(b.telepon || '-')}</div>
               </td>
-              <td style="font-size: 12.5px; color: #334155;">${b.pickup}</td>
-              <td style="font-size: 12.5px; color: #334155; font-weight: 600;">${b.pakai}</td>
-              <td style="font-size: 12.5px; color: #334155;">${b.pickin}</td>
+              <td style="font-size: 12.5px; color: #334155;">${escapeHtml(b.pickup)}</td>
+              <td style="font-size: 12.5px; color: #334155; font-weight: 600;">${escapeHtml(b.pakai)}</td>
+              <td style="font-size: 12.5px; color: #334155;">${escapeHtml(b.pickin)}</td>
               <td>${renderStatusBadge(b.status, b.id_booking, true)}</td>
               <td style="font-size: 12.5px; font-weight: ${b.denda > 0 ? '700' : '500'}; color: ${b.denda > 0 ? '#e11d48' : '#64748b'};">
-                ${b.denda_formatted || 'Rp 0'}
+                ${escapeHtml(b.denda_formatted || 'Rp 0')}
               </td>
               <td style="text-align: center;">
                 <div class="table-action-btns">
                   <!-- Tombol Kirim Notifikasi WA Customer -->
-                  <button type="button" class="btn-action-icon btn-action-wa" onclick="kirimWaBookingRow(${b.id_booking}, this)" title="Kirim Notif & Pengingat WhatsApp ke ${b.telepon || 'Customer'}" aria-label="Kirim WhatsApp" style="color: #15803d; background: #f0fdf4;">
+                  <button type="button" class="btn-action-icon btn-action-wa" onclick="kirimWaBookingRow(${Number(b.id_booking)}, this)" title="Kirim Notif &amp; Pengingat WhatsApp ke ${escapeHtml(b.telepon || 'Customer')}" aria-label="Kirim WhatsApp" style="color: #15803d; background: #f0fdf4;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                   </button>
                   <!-- Tombol Pengembalian Barang & Denda -->
-                  <button type="button" class="btn-action-icon btn-action-return" onclick="openPengembalianModal(${b.id_booking})" title="Pengembalian Barang & Input Denda" aria-label="Kembalikan" style="color: #0d9488; background: #f0fdfa;">
+                  <button type="button" class="btn-action-icon btn-action-return" onclick="openPengembalianModal(${Number(b.id_booking)})" title="Pengembalian Barang & Input Denda" aria-label="Kembalikan" style="color: #0d9488; background: #f0fdfa;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
                   </button>
                   <!-- Tombol Lihat Detail -->
-                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewBooking(${b.id_booking})" title="Lihat Detail Booking" aria-label="Lihat">
+                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewBooking(${Number(b.id_booking)})" title="Lihat Detail Booking" aria-label="Lihat">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
                   <!-- Tombol Lihat Rincian Produk Sewa -->
-                  <button type="button" class="btn-action-icon btn-action-products" onclick="openProdukSewaBookingModal(${b.id_booking})" title="Lihat Semua Produk Sewa (${b.total_item || 1} Item)" aria-label="Produk Sewa">
+                  <button type="button" class="btn-action-icon btn-action-products" onclick="openProdukSewaBookingModal(${Number(b.id_booking)})" title="Lihat Semua Produk Sewa (${Number(b.total_item || 1)} Item)" aria-label="Produk Sewa">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                   </button>
                   <!-- Tombol Edit Booking -->
-                  <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditBookingModal(${b.id_booking})" title="Edit Data Booking" aria-label="Edit">
+                  <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditBookingModal(${Number(b.id_booking)})" title="Edit Data Booking" aria-label="Edit">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                   </button>
                   <!-- Tombol Hapus -->
-                  <button type="button" class="btn-action-icon btn-action-delete" onclick="openDeleteBookingModal(${b.id_booking}, '#${String(b.no_booking).padStart(4, '0')} - ${b.nama_konsumen.replace(/'/g, "\\'")}')" title="Hapus Booking" aria-label="Hapus">
+                  <button type="button" class="btn-action-icon btn-action-delete" onclick="openDeleteBookingById(${Number(b.id_booking)})" title="Hapus Booking" aria-label="Hapus">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                   </button>
                 </div>
@@ -957,12 +964,12 @@
               foto = '/' + foto;
             }
             const thumbHtml = foto 
-              ? `<img src="${foto}" alt="${prod.nama_produk || 'Produk'}" onerror="this.onerror=null; this.parentElement.innerHTML='<span style=\\'font-weight:800; color:#00b87c; font-size:16px;\\'>S</span>';">`
+              ? `<img src="${escapeHtml(foto)}" alt="${escapeHtml(prod.nama_produk || 'Produk')}" onerror="this.onerror=null; this.parentElement.innerHTML='<span style=\\'font-weight:800; color:#00b87c; font-size:16px;\\'>S</span>';">`
               : `<span style="font-weight: 800; color: #00b87c; font-size: 16px;">S</span>`;
             const subtotal = d.subtotal ? ('Rp ' + Number(d.subtotal).toLocaleString('id-ID')) : (d.harga_satuan ? 'Rp ' + Number(d.harga_satuan * (d.jumlah || 1)).toLocaleString('id-ID') : '-');
             const rate = d.harga_satuan ? ('@ Rp ' + Number(d.harga_satuan).toLocaleString('id-ID') + '/hari') : '';
-            const kondisiAmbil = d.kondisi_ambil ? `Ambil: <strong>${d.kondisi_ambil}</strong>` : '';
-            const kondisiKembali = d.kondisi_kembali ? `Kembali: <strong>${d.kondisi_kembali}</strong>` : '';
+            const kondisiAmbil = d.kondisi_ambil ? `Ambil: <strong>${escapeHtml(d.kondisi_ambil)}</strong>` : '';
+            const kondisiKembali = d.kondisi_kembali ? `Kembali: <strong>${escapeHtml(d.kondisi_kembali)}</strong>` : '';
             const kondisiText = [kondisiAmbil, kondisiKembali].filter(Boolean).join(' &bull; ');
 
             return `
@@ -971,20 +978,20 @@
                   ${thumbHtml}
                 </div>
                 <div class="produk-sewa-info">
-                  <h5 class="produk-sewa-name" title="${prod.nama_produk || d.catatan || 'Produk Sewa'}">
-                    ${prod.nama_produk || d.catatan || 'Busana / Produk Sewa'}
+                  <h5 class="produk-sewa-name" title="${escapeHtml(prod.nama_produk || d.catatan || 'Produk Sewa')}">
+                    ${escapeHtml(prod.nama_produk || d.catatan || 'Busana / Produk Sewa')}
                   </h5>
                   <div class="produk-sewa-meta">
-                    <span class="badge badge-info" style="font-size: 10.5px; padding: 2px 7px;">${kat}</span>
-                    ${prod.kode_produk ? `<span style="color: #94a3b8; font-weight: 500;">#${prod.kode_produk}</span>` : ''}
-                    ${prod.kualitas ? `<span style="color: #64748b;">&bull; ${prod.kualitas}</span>` : ''}
+                    <span class="badge badge-info" style="font-size: 10.5px; padding: 2px 7px;">${escapeHtml(kat)}</span>
+                    ${prod.kode_produk ? `<span style="color: #94a3b8; font-weight: 500;">#${escapeHtml(prod.kode_produk)}</span>` : ''}
+                    ${prod.kualitas ? `<span style="color: #64748b;">&bull; ${escapeHtml(prod.kualitas)}</span>` : ''}
                   </div>
                   ${kondisiText ? `<div class="produk-sewa-kondisi">${kondisiText}</div>` : ''}
                 </div>
                 <div class="produk-sewa-pricing">
-                  <div class="produk-sewa-qty">${d.jumlah || 1} Unit</div>
-                  <div class="produk-sewa-subtotal">${subtotal}</div>
-                  ${rate ? `<div class="produk-sewa-rate">${rate}</div>` : ''}
+                  <div class="produk-sewa-qty">${Number(d.jumlah || 1)} Unit</div>
+                  <div class="produk-sewa-subtotal">${escapeHtml(subtotal)}</div>
+                  ${rate ? `<div class="produk-sewa-rate">${escapeHtml(rate)}</div>` : ''}
                 </div>
               </div>
             `;
@@ -992,7 +999,7 @@
         } else {
           container.innerHTML = `
             <div style="text-align: center; padding: 18px; color: #e11d48; font-size: 13px;">
-              Gagal memuat rincian produk: ${res.message || 'Data tidak ditemukan'}
+              Gagal memuat rincian produk: ${escapeHtml(res.message || 'Data tidak ditemukan')}
             </div>
           `;
         }
@@ -1000,7 +1007,7 @@
         console.error('Gagal mengambil detail produk booking:', err);
         container.innerHTML = `
           <div style="text-align: center; padding: 18px; color: #e11d48; font-size: 13px;">
-            Terjadi kesalahan saat memuat data: ${err.message}
+            Terjadi kesalahan saat memuat data: ${escapeHtml(err.message)}
           </div>
         `;
       }
@@ -1297,12 +1304,12 @@
             const currKondisi = d.kondisi_kembali || (d.unit ? d.unit.kondisi : 'Baik') || 'Baik';
 
             return `
-              <div class="kembali-unit-row" data-detail-id="${d.id_detail}" data-unit-id="${d.id_unit || ''}">
+              <div class="kembali-unit-row" data-detail-id="${Number(d.id_detail)}" data-unit-id="${Number(d.id_unit || 0) || ''}">
                 <div class="kembali-unit-meta">
-                  <div class="kembali-unit-title">${pName}</div>
-                  <div class="kembali-unit-spec">${uName}${spec ? ' &bull; ' + spec : ''}</div>
+                  <div class="kembali-unit-title">${escapeHtml(pName)}</div>
+                  <div class="kembali-unit-spec">${escapeHtml(uName)}${spec ? ' &bull; ' + escapeHtml(spec) : ''}</div>
                 </div>
-                <input type="hidden" class="unit-kondisi-select" value="${currKondisi}">
+                <input type="hidden" class="unit-kondisi-select" value="${escapeHtml(currKondisi)}">
                 <div class="kondisi-segmented-grid" role="group" aria-label="Kondisi pengembalian unit">
                   <button type="button" class="kondisi-pill-btn ${currKondisi === 'Baik' ? 'active-Baik' : ''}" onclick="selectUnitKondisi(this, 'Baik')">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>

@@ -147,6 +147,11 @@
       btnSend.textContent = 'Mengirim OTP...';
       showStatus('');
 
+      const esc = typeof window.escapeHtml === 'function'
+        ? window.escapeHtml
+        : (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const safeWaLink = (url) => (typeof url === 'string' && /^https:\/\/wa\.me\//i.test(url)) ? esc(url) : '#';
+
       try {
         const res = await fetch(`${getApiBase()}/public/customer/request-otp`, {
           method: 'POST',
@@ -161,7 +166,7 @@
         const d = json.data || {};
 
         if (!res.ok) {
-          showStatus(json.message || 'Gagal mengirim OTP WhatsApp.', 'danger');
+          showStatus(esc(json.message || 'Gagal mengirim OTP WhatsApp.'), 'danger');
           return;
         }
 
@@ -172,27 +177,27 @@
         if (d.gateway_sent) {
           if (d.provider === 'meta_cloud_api' && !d.used_template && d.wa_business_link) {
             showStatus(
-              `Permintaan OTP 6 digit dikirim ke <strong>${d.masked_wa || rawPhone}</strong>. Jika chat belum masuk (nomor belum chat dalam 24 jam terakhir), `
-              + `<a href="${d.wa_business_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">kirim 1 pesan pembuka ke ${d.wa_business_phone || '+62 877-8213-0481'}</a> lalu klik <strong>Kirim OTP WA</strong> lagi.`,
+              `Permintaan OTP 6 digit dikirim ke <strong>${esc(d.masked_wa || rawPhone)}</strong>. Jika chat belum masuk (nomor belum chat dalam 24 jam terakhir), `
+              + `<a href="${safeWaLink(d.wa_business_link)}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">kirim 1 pesan pembuka ke ${esc(d.wa_business_phone || '+62 877-8213-0481')}</a> lalu klik <strong>Kirim OTP WA</strong> lagi.`,
               'warning'
             );
           } else {
-            showStatus(`Kode OTP 6 digit telah dikirim ke WhatsApp <strong>${d.masked_wa || rawPhone}</strong>. Minta customer membacakan kodenya.`, 'success');
+            showStatus(`Kode OTP 6 digit telah dikirim ke WhatsApp <strong>${esc(d.masked_wa || rawPhone)}</strong>. Minta customer membacakan kodenya.`, 'success');
           }
         } else if (d.needs_customer_chat_first && d.wa_business_link) {
           showStatus(
-            `Nomor customer belum pernah chat ke <strong>${d.wa_business_phone || '+62 877-8213-0481'}</strong> dalam 24 jam terakhir. `
-            + `<a href="${d.wa_business_link}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Buka Link Chat WA Pembuka</a> lalu klik Kirim OTP lagi.`
-            + (d.dev_otp ? ` <span style="display:block; margin-top:4px;">Kode dev lokal: <strong>${d.dev_otp}</strong></span>` : ''),
+            `Nomor customer belum pernah chat ke <strong>${esc(d.wa_business_phone || '+62 877-8213-0481')}</strong> dalam 24 jam terakhir. `
+            + `<a href="${safeWaLink(d.wa_business_link)}" target="_blank" rel="noopener" style="font-weight:700; color:#15803d; text-decoration:underline;">Buka Link Chat WA Pembuka</a> lalu klik Kirim OTP lagi.`
+            + (d.dev_otp ? ` <span style="display:block; margin-top:4px;">Kode dev lokal: <strong>${esc(d.dev_otp)}</strong></span>` : ''),
             'warning'
           );
         } else if (d.dev_otp) {
-          showStatus(`Mode lokal/sandbox: gunakan kode OTP <strong>${d.dev_otp}</strong> untuk verifikasi.`, 'info');
+          showStatus(`Mode lokal/sandbox: gunakan kode OTP <strong>${esc(d.dev_otp)}</strong> untuk verifikasi.`, 'info');
         } else {
-          showStatus(json.message || 'Kode OTP dibuat. Masukkan 6 digit OTP untuk verifikasi.', 'warning');
+          showStatus(esc(json.message || 'Kode OTP dibuat. Masukkan 6 digit OTP untuk verifikasi.'), 'warning');
         }
       } catch (err) {
-        showStatus('Gagal menghubungi server OTP: ' + (err.message || 'Kesalahan jaringan'), 'danger');
+        showStatus('Gagal menghubungi server OTP: ' + esc(err.message || 'Kesalahan jaringan'), 'danger');
       } finally {
         btnSend.disabled = false;
         btnSend.textContent = origText;
@@ -224,7 +229,7 @@
         });
         const json = await res.json();
         if (!res.ok) {
-          showStatus(json.message || 'Kode OTP tidak sesuai.', 'danger');
+          showStatus(esc(json.message || 'Kode OTP tidak sesuai.'), 'danger');
           return;
         }
 
@@ -234,7 +239,7 @@
         otpRow.style.display = 'none';
         showStatus('Nomor WhatsApp berhasil diverifikasi & notifikasi WA otomatis diaktifkan!', 'success');
       } catch (err) {
-        showStatus('Gagal memverifikasi OTP: ' + (err.message || 'Kesalahan jaringan'), 'danger');
+        showStatus('Gagal memverifikasi OTP: ' + esc(err.message || 'Kesalahan jaringan'), 'danger');
       } finally {
         btnVerify.disabled = false;
         btnVerify.textContent = 'Verifikasi OTP';

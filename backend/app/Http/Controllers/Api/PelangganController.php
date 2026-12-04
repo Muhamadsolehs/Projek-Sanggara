@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use App\Models\Pelanggan;
 use App\Models\WaVerification;
 
@@ -104,9 +105,10 @@ class PelangganController extends Controller
     {
         try {
             $validated = $request->validate([
+                'kode_pelanggan' => 'nullable|string|max:30',
                 'nama_pelanggan' => 'required|string|max:100',
-                'no_telepon' => 'required|string|max:30',
-                'alamat_lengkap' => 'nullable|string',
+                'no_telepon' => ['required', 'string', 'min:8', 'max:25', 'regex:/^[0-9+\-\s()]+$/'],
+                'alamat_lengkap' => 'nullable|string|max:500',
                 'nama_kecamatan' => 'nullable|string|max:100',
                 'id_kecamatan' => 'nullable|integer',
                 'kelurahan_desa' => 'nullable|string|max:100',
@@ -153,11 +155,9 @@ class PelangganController extends Controller
                 unset($validated['id_kecamatan']);
             }
 
-            if (empty($request->kode_pelanggan)) {
+            if (empty($validated['kode_pelanggan'])) {
                 $nextId = (Pelanggan::max('id_pelanggan') ?? 0) + 1;
                 $validated['kode_pelanggan'] = 'CUST-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
-            } else {
-                $validated['kode_pelanggan'] = $request->kode_pelanggan;
             }
 
             $validated['total_transaksi'] = 0;
@@ -169,6 +169,8 @@ class PelangganController extends Controller
                 'message' => 'Pelanggan berhasil ditambahkan',
                 'data' => $p
             ], 201);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
@@ -184,8 +186,8 @@ class PelangganController extends Controller
 
             $validated = $request->validate([
                 'nama_pelanggan' => 'sometimes|required|string|max:100',
-                'no_telepon' => 'sometimes|required|string|max:30',
-                'alamat_lengkap' => 'sometimes|required|string',
+                'no_telepon' => ['sometimes', 'required', 'string', 'min:8', 'max:25', 'regex:/^[0-9+\-\s()]+$/'],
+                'alamat_lengkap' => 'sometimes|required|string|max:500',
                 'nama_kecamatan' => 'nullable|string|max:100',
                 'id_kecamatan' => 'nullable|integer',
                 'kelurahan_desa' => 'nullable|string|max:100',
@@ -221,6 +223,8 @@ class PelangganController extends Controller
                 'message' => 'Data pelanggan berhasil diperbarui',
                 'data' => $p
             ]);
+        } catch (ValidationException $ve) {
+            throw $ve;
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',

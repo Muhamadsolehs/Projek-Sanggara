@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Nota - Sanggara Management System</title>
@@ -326,26 +327,26 @@
         }
 
         const detailBtnHtml = row.has_dp_flow
-          ? `<button type="button" id="linkDetailRow${row.id_booking}" class="pill-action pill-detail" onclick="openDetailChoiceModal(${row.id_booking})">DETAIL</button>`
-          : `<a href="{{ url('/nota') }}?id=${row.id_booking}" id="linkDetailRow${row.id_booking}" class="pill-action pill-detail">DETAIL</a>`;
+          ? `<button type="button" id="linkDetailRow${Number(row.id_booking)}" class="pill-action pill-detail" onclick="openDetailChoiceModal(${Number(row.id_booking)})">DETAIL</button>`
+          : `<a href="{{ url('/nota') }}?id=${Number(row.id_booking)}" id="linkDetailRow${Number(row.id_booking)}" class="pill-action pill-detail">DETAIL</a>`;
 
         tr.innerHTML = `
-          <td class="cell-bold">${row.no_nota}</td>
-          <td>${row.no_booking}</td>
-          <td>${row.waktu}</td>
-          <td class="cell-bold">${row.kasir}</td>
-          <td class="cell-bold">${row.customer}</td>
-          <td>${row.total_dp_formatted}</td>
-          <td>${row.total_tagihan_formatted}</td>
-          <td id="row${row.id_booking}BayarVal">${row.bayar_formatted}</td>
-          <td id="row${row.id_booking}SisaVal">${row.sisa_tagihan_formatted}</td>
-          <td id="row${row.id_booking}MetodeVal">${metodeCellHtml}</td>
-          <td class="cell-bold" id="row${row.id_booking}StatusVal">${row.status}</td>
+          <td class="cell-bold">${escapeHtml(row.no_nota)}</td>
+          <td>${escapeHtml(row.no_booking)}</td>
+          <td>${escapeHtml(row.waktu)}</td>
+          <td class="cell-bold">${escapeHtml(row.kasir)}</td>
+          <td class="cell-bold">${escapeHtml(row.customer)}</td>
+          <td>${escapeHtml(row.total_dp_formatted)}</td>
+          <td>${escapeHtml(row.total_tagihan_formatted)}</td>
+          <td id="row${Number(row.id_booking)}BayarVal">${escapeHtml(row.bayar_formatted)}</td>
+          <td id="row${Number(row.id_booking)}SisaVal">${escapeHtml(row.sisa_tagihan_formatted)}</td>
+          <td id="row${Number(row.id_booking)}MetodeVal">${metodeCellHtml}</td>
+          <td class="cell-bold" id="row${Number(row.id_booking)}StatusVal">${escapeHtml(row.status)}</td>
           <td>
-            <div class="actions-cell-pills" id="row${row.id_booking}ActionContainer">
+            <div class="actions-cell-pills" id="row${Number(row.id_booking)}ActionContainer">
               ${isLunas 
                 ? `<span class="pill-action pill-lunas">LUNAS</span>`
-                : `<button type="button" class="pill-action pill-bayar" id="btnBayarRow${row.id_booking}" onclick="openBayarModal('${row.no_nota}', ${row.id_booking}, ${row.sisa_tagihan}, '${row.customer}')">BAYAR</button>`
+                : `<button type="button" class="pill-action pill-bayar" id="btnBayarRow${Number(row.id_booking)}" onclick="openBayarModalById(${Number(row.id_booking)})">BAYAR</button>`
               }
               ${detailBtnHtml}
             </div>
@@ -353,6 +354,12 @@
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    function openBayarModalById(idBooking) {
+      const row = allNotaRows.find(r => Number(r.id_booking) === Number(idBooking));
+      if (!row) return;
+      openBayarModal(row.no_nota, row.id_booking, row.sisa_tagihan, row.customer);
     }
 
     function openDetailChoiceModal(idBooking) {
@@ -370,10 +377,10 @@
       const container = document.getElementById('detailChoiceCardsContainer');
       const metodeDp = row.metode_bayar_dp || 'TUNAI';
       const dpCardHtml = `
-        <a href="{{ url('/nota') }}?id=${row.id_booking}&type=dp" class="nota-choice-card">
+        <a href="{{ url('/nota') }}?id=${Number(row.id_booking)}&type=dp" class="nota-choice-card">
           <div class="nota-choice-info">
             <span class="nota-choice-title">1. Nota Pembayaran DP (Uang Muka)</span>
-            <span class="nota-choice-sub">Dibayar: ${row.total_dp_formatted} &bull; Metode: ${metodeDp}</span>
+            <span class="nota-choice-sub">Dibayar: ${escapeHtml(row.total_dp_formatted)} &bull; Metode: ${escapeHtml(metodeDp)}</span>
           </div>
           <span class="nota-choice-badge dp">NOTA DP</span>
         </a>
@@ -384,20 +391,20 @@
         const metodeLunas = row.metode_bayar_pelunasan || 'TUNAI';
         const pelunasanAmt = row.pelunasan_nominal_formatted || formatRupiah(Math.max(0, row.total_tagihan - row.total_dp));
         pelunasanCardHtml = `
-          <a href="{{ url('/nota') }}?id=${row.id_booking}&type=pelunasan" class="nota-choice-card">
+          <a href="{{ url('/nota') }}?id=${Number(row.id_booking)}&type=pelunasan" class="nota-choice-card">
             <div class="nota-choice-info">
               <span class="nota-choice-title">2. Nota Pelunasan (Lunas 100%)</span>
-              <span class="nota-choice-sub">Pelunasan: ${pelunasanAmt} &bull; Metode: ${metodeLunas}</span>
+              <span class="nota-choice-sub">Pelunasan: ${escapeHtml(pelunasanAmt)} &bull; Metode: ${escapeHtml(metodeLunas)}</span>
             </div>
             <span class="nota-choice-badge lunas">NOTA LUNAS</span>
           </a>
         `;
       } else {
         pelunasanCardHtml = `
-          <button type="button" class="nota-choice-card pending-lunas" onclick="closeDetailChoiceModal(); openBayarModal('${row.no_nota}', ${row.id_booking}, ${row.sisa_tagihan}, '${row.customer}')">
+          <button type="button" class="nota-choice-card pending-lunas" onclick="closeDetailChoiceModal(); openBayarModalById(${Number(row.id_booking)})">
             <div class="nota-choice-info">
               <span class="nota-choice-title">2. Nota Pelunasan (Belum Dilunasi)</span>
-              <span class="nota-choice-sub">Sisa tagihan: RP ${row.sisa_tagihan_formatted} &bull; Klik untuk bayar pelunasan</span>
+              <span class="nota-choice-sub">Sisa tagihan: RP ${escapeHtml(row.sisa_tagihan_formatted)} &bull; Klik untuk bayar pelunasan</span>
             </div>
             <span class="nota-choice-badge pending">BAYAR</span>
           </button>

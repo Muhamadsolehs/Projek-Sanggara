@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\Booking;
 use App\Models\DetailBooking;
 use App\Models\Pelanggan;
@@ -278,8 +279,8 @@ class BookingController extends Controller
                 'denda_keterlambatan' => 'nullable|numeric|min:0',
                 'denda_kerusakan' => 'nullable|numeric|min:0',
                 'denda_kehilangan' => 'nullable|numeric|min:0',
-                'keterangan_denda' => 'nullable|string',
-                'catatan' => 'nullable|string',
+                'keterangan_denda' => 'nullable|string|max:500',
+                'catatan' => 'nullable|string|max:500',
             ]);
 
             if (isset($validated['status_sewa']) && in_array(strtolower($validated['status_sewa']), ['batal', 'dibatalkan'], true)) {
@@ -397,6 +398,9 @@ class BookingController extends Controller
                 'message' => 'Data booking berhasil diperbarui',
                 'data' => $booking->fresh(['pelanggan', 'details.produk', 'details.unit'])
             ]);
+        } catch (ValidationException $ve) {
+            DB::rollBack();
+            throw $ve;
         } catch (\DomainException $de) {
             DB::rollBack();
             $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
@@ -485,7 +489,7 @@ class BookingController extends Controller
                 'denda_keterlambatan' => 'nullable|numeric|min:0',
                 'denda_kerusakan' => 'nullable|numeric|min:0',
                 'denda_kehilangan' => 'nullable|numeric|min:0',
-                'keterangan_denda' => 'nullable|string',
+                'keterangan_denda' => 'nullable|string|max:500',
                 'units' => 'nullable|array',
                 'units.*.id_detail' => 'nullable|integer',
                 'units.*.id_unit' => 'nullable|integer',
@@ -606,6 +610,9 @@ class BookingController extends Controller
                     'pembayaran_denda' => $pembayaranDenda,
                 ]
             ]);
+        } catch (ValidationException $ve) {
+            DB::rollBack();
+            throw $ve;
         } catch (\DomainException $de) {
             DB::rollBack();
             $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;

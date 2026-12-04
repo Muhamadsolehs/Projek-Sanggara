@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Pesanan - Sanggara Management System</title>
@@ -282,24 +283,24 @@
             <tr>
               <td style="font-weight: 600; color: #666; text-align: center;">${idx + 1}</td>
               <td>
-                <div style="font-weight: 700; color: #00b87c;">#${String(p.no_booking).padStart(4, '0')}</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">${p.no_nota || '-'}</div>
+                <div style="font-weight: 700; color: #00b87c;">#${String(Number(p.no_booking || 0)).padStart(4, '0')}</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">${escapeHtml(p.no_nota || '-')}</div>
               </td>
               <td>
-                <div style="font-weight: 600; color: #1e293b;">${p.item}</div>
+                <div style="font-weight: 600; color: #1e293b;">${escapeHtml(p.item)}</div>
                 <div style="font-size: 11.5px; color: #64748b; display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                  <span class="badge badge-info" style="font-size: 10.5px; padding: 2px 6px;">${p.kategori}</span>
-                  <span>Konsumen: ${p.nama_konsumen}</span>
+                  <span class="badge badge-info" style="font-size: 10.5px; padding: 2px 6px;">${escapeHtml(p.kategori)}</span>
+                  <span>Konsumen: ${escapeHtml(p.nama_konsumen)}</span>
                 </div>
               </td>
               <td>
-                <div style="font-weight: 700; color: #1e293b;">${p.jumlah}</div>
-                <div style="font-size: 11.5px; color: #00b87c; font-weight: 600;">${p.subtotal_formatted}</div>
+                <div style="font-weight: 700; color: #1e293b;">${Number(p.jumlah || 1)}</div>
+                <div style="font-size: 11.5px; color: #00b87c; font-weight: 600;">${escapeHtml(p.subtotal_formatted)}</div>
               </td>
               <td style="text-align: center;">
                 <div class="table-action-btns">
                   <!-- Tombol Lihat Detail Pesanan -->
-                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewPesanan(${p.id_detail})" title="Lihat Rincian Item" aria-label="Lihat">
+                  <button type="button" class="btn-action-icon btn-action-view" onclick="viewPesanan(${Number(p.id_detail)})" title="Lihat Rincian Item" aria-label="Lihat">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </button>
                 </div>

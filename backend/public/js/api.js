@@ -564,9 +564,25 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
   window.fetch = async function (input, init = {}) {
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
     const isInternalApi = urlStr.startsWith(API_BASE_URL) || urlStr.startsWith('/api/');
-    const opts = isInternalApi && !init.credentials
-      ? { ...init, credentials: 'same-origin' }
-      : init;
+    const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+
+    const opts = { ...init };
+    if (isInternalApi && !opts.credentials) {
+      opts.credentials = 'same-origin';
+    }
+    if (isInternalApi && isMutating) {
+      const meta = typeof document !== 'undefined' ? document.querySelector('meta[name="csrf-token"]') : null;
+      const cookieMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/) : null;
+      const csrfToken = (meta && meta.content) ? meta.content : (cookieMatch ? decodeURIComponent(cookieMatch[1]) : '');
+      if (csrfToken) {
+        const headers = new Headers(opts.headers || {});
+        if (!headers.has('X-CSRF-TOKEN') && !headers.has('X-XSRF-TOKEN')) {
+          headers.set('X-CSRF-TOKEN', csrfToken);
+        }
+        opts.headers = headers;
+      }
+    }
 
     const response = await originalFetch(input, opts);
     if (isInternalApi && response.status === 401 && !window.location.pathname.startsWith('/login')) {

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Tambah Barang - Sanggara Management System</title>
@@ -168,7 +169,7 @@
         const res = await SanggaraAPI.getKategori();
         if (res.status === 'success' && res.data && res.data.length > 0) {
           select.innerHTML = '<option value="">Pilih Kategori</option>' + res.data.map(k => `
-            <option value="${k.id_kategori}">${k.nama_kategori}</option>
+            <option value="${Number(k.id_kategori)}">${escapeHtml(k.nama_kategori)}</option>
           `).join('');
         }
       } catch (e) {

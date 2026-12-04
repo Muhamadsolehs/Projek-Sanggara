@@ -4,6 +4,27 @@
  * Fitur: Sidebar Toggle, State Persist, & Submenu Accordion
  */
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\//g, '&#x2F;');
+}
+window.escapeHtml = escapeHtml;
+window.escHtml = escapeHtml;
+
+function getCsrfTokenValue() {
+  if (typeof document === 'undefined') return '';
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta && meta.content) return meta.content;
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+window.getSanggaraCsrfToken = getCsrfTokenValue;
+
 function toggleSidebar() {
   const isClosed = document.body.classList.toggle('sidebar-closed');
   document.documentElement.classList.toggle('sidebar-closed', isClosed);
@@ -182,7 +203,7 @@ const SanggaraModal = {
     return new Promise((resolve) => {
       actionsEl.innerHTML = `
         <button type="button" class="sanggara-dialog-btn sanggara-dialog-btn-primary" id="sanggaraDialogOkBtn">
-          ${btnText}
+          ${escapeHtml(btnText)}
         </button>
       `;
 
@@ -226,10 +247,10 @@ const SanggaraModal = {
     return new Promise((resolve) => {
       actionsEl.innerHTML = `
         <button type="button" class="sanggara-dialog-btn sanggara-dialog-btn-secondary" id="sanggaraDialogCancelBtn">
-          ${cancelText}
+          ${escapeHtml(cancelText)}
         </button>
         <button type="button" class="sanggara-dialog-btn ${confirmBtnClass}" id="sanggaraDialogConfirmBtn">
-          ${confirmText}
+          ${escapeHtml(confirmText)}
         </button>
       `;
 
@@ -276,10 +297,16 @@ const SanggaraModal = {
       iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
     }
 
-    toast.innerHTML = `
-      <span class="sanggara-toast-icon">${iconSvg}</span>
-      <span class="sanggara-toast-text">${message}</span>
-    `;
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'sanggara-toast-icon';
+    iconWrap.innerHTML = iconSvg;
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'sanggara-toast-text';
+    textWrap.textContent = String(message ?? '');
+
+    toast.appendChild(iconWrap);
+    toast.appendChild(textWrap);
 
     container.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('show'));
@@ -398,3 +425,34 @@ function ensureAppFooter() {
 document.addEventListener('DOMContentLoaded', () => {
   ensureAppFooter();
 });
+
+// Tambahkan header X-CSRF-TOKEN & credentials same-origin secara global pada mutasi same-origin (termasuk halaman tanpa api.js)
+if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__sanggaraFetchWrapped) {
+  window.__sanggaraFetchWrapped = true;
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = function (input, init = {}) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isSameOrigin = urlStr.startsWith('/') || (window.location && urlStr.startsWith(window.location.origin));
+    const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+
+    if (isSameOrigin) {
+      const nextInit = { ...init };
+      if (!nextInit.credentials) {
+        nextInit.credentials = 'same-origin';
+      }
+      if (isMutating) {
+        const csrfToken = getCsrfTokenValue();
+        if (csrfToken) {
+          const headers = new Headers(nextInit.headers || {});
+          if (!headers.has('X-CSRF-TOKEN') && !headers.has('X-XSRF-TOKEN')) {
+            headers.set('X-CSRF-TOKEN', csrfToken);
+          }
+          nextInit.headers = headers;
+        }
+      }
+      return _origFetch(input, nextInit);
+    }
+    return _origFetch(input, init);
+  };
+}

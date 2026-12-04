@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Pemasukan - Sanggara Management System</title>
@@ -388,28 +389,33 @@
         return;
       }
 
+    function deletePemasukanById(idPemasukan) {
+      const item = allPemasukan.find(p => Number(p.id_pemasukan) === Number(idPemasukan));
+      deletePemasukanAction(idPemasukan, item ? item.no_transaksi : `#${idPemasukan}`);
+    }
+
       tbody.innerHTML = list.map(item => `
         <tr>
-          <td style="font-weight: 700; color: #00b87c;">${item.no_transaksi}</td>
-          <td style="color: #475569; font-size: 13px;">${item.tanggal}</td>
-          <td class="nominal-val" style="font-weight: 700; color: #00b87c;">${item.nominal_formatted || ('Rp ' + Number(item.nominal).toLocaleString('id-ID'))}</td>
-          <td style="font-weight: 600; text-transform: uppercase;">${item.kasir || '-'}</td>
+          <td style="font-weight: 700; color: #00b87c;">${escapeHtml(item.no_transaksi)}</td>
+          <td style="color: #475569; font-size: 13px;">${escapeHtml(item.tanggal)}</td>
+          <td class="nominal-val" style="font-weight: 700; color: #00b87c;">${escapeHtml(item.nominal_formatted || ('Rp ' + Number(item.nominal).toLocaleString('id-ID')))}</td>
+          <td style="font-weight: 600; text-transform: uppercase;">${escapeHtml(item.kasir || '-')}</td>
           <td>
-            <span class="badge badge-info" style="font-size: 11.5px;">${item.metode_pembayaran || 'TUNAI'}</span>
+            <span class="badge badge-info" style="font-size: 11.5px;">${escapeHtml(item.metode_pembayaran || 'TUNAI')}</span>
           </td>
-          <td style="color: #64748b; font-size: 12.5px;">${item.keterangan || item.kategori_pemasukan || '-'}</td>
+          <td style="color: #64748b; font-size: 12.5px;">${escapeHtml(item.keterangan || item.kategori_pemasukan || '-')}</td>
           <td style="text-align: center;">
             <div class="table-action-btns">
               <!-- Tombol Lihat -->
-              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPemasukan(${item.id_pemasukan})" title="Lihat Detail Pemasukan" aria-label="Lihat">
+              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPemasukan(${Number(item.id_pemasukan)})" title="Lihat Detail Pemasukan" aria-label="Lihat">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </button>
               <!-- Tombol Edit -->
-              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPemasukanModal(${item.id_pemasukan})" title="Edit Pemasukan" aria-label="Edit">
+              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPemasukanModal(${Number(item.id_pemasukan)})" title="Edit Pemasukan" aria-label="Edit">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
               </button>
               <!-- Tombol Hapus -->
-              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePemasukanAction(${item.id_pemasukan}, '${item.no_transaksi}')" title="Hapus Pemasukan" aria-label="Hapus">
+              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePemasukanById(${Number(item.id_pemasukan)})" title="Hapus Pemasukan" aria-label="Hapus">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
               </button>
             </div>

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="shortcut icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <link rel="icon" href="{{ asset('image/logo.png') }}" type="image/png">
   <title>Data Pelanggan - Sanggara Management System</title>
@@ -245,16 +246,21 @@
         return;
       }
 
+    function deletePelangganById(idPelanggan) {
+      const p = allPelanggan.find(item => Number(item.id_pelanggan) === Number(idPelanggan));
+      deletePelangganAction(idPelanggan, p ? p.nama_pelanggan : `#${idPelanggan}`);
+    }
+
       if (emptyState) emptyState.style.display = 'none';
       tbody.innerHTML = list.map((p, idx) => `
         <tr>
           <td style="font-weight: 600; color: #666;">${idx + 1}</td>
           <td>
-            <div style="font-weight: 600; color: #1e293b;">${p.nama_pelanggan}</div>
-            <div style="font-size: 11.5px; color: #94a3b8;">${p.kode_pelanggan}</div>
+            <div style="font-weight: 600; color: #1e293b;">${escapeHtml(p.nama_pelanggan)}</div>
+            <div style="font-size: 11.5px; color: #94a3b8;">${escapeHtml(p.kode_pelanggan)}</div>
           </td>
           <td style="font-size: 13px; color: #334155;">
-            <div>${p.no_telepon}</div>
+            <div>${escapeHtml(p.no_telepon)}</div>
             <div style="margin-top: 3px; display: flex; gap: 4px; flex-wrap: wrap;">
               ${p.wa_verified
                 ? '<span style="font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #15803d;">✓ WA Terverifikasi</span>'
@@ -265,25 +271,25 @@
             </div>
           </td>
           <td style="font-size: 12.5px; color: #475569; max-width: 280px;">
-            ${p.alamat_lengkap} <span style="color:#00b87c; font-weight:600;">(${p.kecamatan || '-'})</span>
+            ${escapeHtml(p.alamat_lengkap)} <span style="color:#00b87c; font-weight:600;">(${escapeHtml(p.kecamatan || '-')})</span>
           </td>
           <td>
             <span class="badge badge-info" style="font-size: 12px; font-weight: 600;">
-              ${p.total_transaksi} Transaksi
+              ${Number(p.total_transaksi || 0)} Transaksi
             </span>
           </td>
           <td style="text-align: center;">
             <div class="table-action-btns">
               <!-- Tombol Lihat -->
-              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPelanggan(${p.id_pelanggan})" title="Lihat Detail Pelanggan" aria-label="Lihat">
+              <button type="button" class="btn-action-icon btn-action-view" onclick="viewPelanggan(${Number(p.id_pelanggan)})" title="Lihat Detail Pelanggan" aria-label="Lihat">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
               </button>
               <!-- Tombol Edit -->
-              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPelangganModal(${p.id_pelanggan})" title="Edit Pelanggan" aria-label="Edit">
+              <button type="button" class="btn-action-icon btn-action-edit" onclick="openEditPelangganModal(${Number(p.id_pelanggan)})" title="Edit Pelanggan" aria-label="Edit">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
               </button>
               <!-- Tombol Hapus -->
-              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePelangganAction(${p.id_pelanggan}, '${p.nama_pelanggan.replace(/'/g, "\\'")}')" title="Hapus Pelanggan" aria-label="Hapus">
+              <button type="button" class="btn-action-icon btn-action-delete" onclick="deletePelangganById(${Number(p.id_pelanggan)})" title="Hapus Pelanggan" aria-label="Hapus">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
               </button>
             </div>
@@ -356,8 +362,8 @@
           
           if (editKecSelect) {
             editKecSelect.innerHTML = res.data.map(d => `
-              <option value="${d.id}" data-name="${d.name}">
-                ${d.label || ('Kecamatan ' + d.name)}
+              <option value="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">
+                ${escapeHtml(d.label || ('Kecamatan ' + d.name))}
               </option>
             `).join('');
           }
@@ -365,8 +371,8 @@
           if (filterSelect) {
             const currentVal = filterSelect.value;
             filterSelect.innerHTML = '<option value="">Semua Kecamatan</option>' + res.data.map(d => `
-              <option value="${d.name}" ${currentVal === d.name ? 'selected' : ''}>
-                ${d.name}
+              <option value="${escapeHtml(d.name)}" ${currentVal === d.name ? 'selected' : ''}>
+                ${escapeHtml(d.name)}
               </option>
             `).join('');
           }
@@ -393,8 +399,8 @@
         const res = await SanggaraAPI.getVillages(districtId);
         if (res.status === 'success' && res.data && res.data.length > 0) {
           kelSelect.innerHTML = res.data.map(v => {
-            const isSelected = preSelectedName ? (v.name.toLowerCase() === preSelectedName.toLowerCase()) : false;
-            return `<option value="${v.name}" ${isSelected ? 'selected' : ''}>${v.label || v.name}</option>`;
+            const isSelected = preSelectedName ? (String(v.name).toLowerCase() === preSelectedName.toLowerCase()) : false;
+            return `<option value="${escapeHtml(v.name)}" ${isSelected ? 'selected' : ''}>${escapeHtml(v.label || v.name)}</option>`;
           }).join('');
 
           if (!preSelectedName && res.data[0]) {
