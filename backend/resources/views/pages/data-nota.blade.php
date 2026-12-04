@@ -475,14 +475,31 @@
     }
 
     async function submitModalPelunasan() {
+      const metodeUpper = selectedMethod.toUpperCase();
       const uangRaw = document.getElementById('modalUangInput').value.replace(/[^0-9]/g, '');
-      const uangVal = uangRaw ? parseInt(uangRaw, 10) : currentTagihan;
+      const uangVal = (metodeUpper === 'TUNAI')
+        ? (uangRaw ? parseInt(uangRaw, 10) : currentTagihan)
+        : currentTagihan;
+
+      if (metodeUpper === 'TUNAI' && uangVal < currentTagihan) {
+        alert(`Uang tunai yang diterima kurang dari sisa tagihan (${formatRupiah(currentTagihan)}).`);
+        return;
+      }
+
+      if ((metodeUpper === 'BANK' || metodeUpper === 'QRIS') && window.SanggaraModal && SanggaraModal.confirm) {
+        const okManual = await SanggaraModal.confirm(
+          `Pastikan bukti ${metodeUpper === 'QRIS' ? 'QRIS statis' : 'Transfer Bank'} senilai ${formatRupiah(currentTagihan)} telah diverifikasi manual oleh Kasir.`,
+          { title: `Verifikasi Manual ${metodeUpper}`, confirmText: 'Ya, Sudah Diverifikasi', cancelText: 'Batal' }
+        );
+        if (!okManual) return;
+      }
 
       try {
         const res = await SanggaraAPI.bayarPelunasan({
           id_booking: currentBookingId,
-          metode_bayar: selectedMethod.toUpperCase(),
+          metode_bayar: metodeUpper,
           uang_diterima: uangVal,
+          verifikasi_manual: true,
         });
 
         closeBayarModal();

@@ -55,3 +55,9 @@ Artisan::command('notifikasi:test {judul=Tes Notifikasi Sanggara} {pesan=Ini ada
     }
 })->purpose('Kirim pesan push notifikasi kustom untuk menguji pop-up desktop saat peramban diminimalkan');
 
+Artisan::command('booking:release-expired', function () {
+    $service = app(\App\Services\TransaksiBookingService::class);
+    $res = $service->releaseExpiredBookings();
+    $this->info("Booking kedaluwarsa dilepaskan: {$res['released_count']}");
+})->purpose('Batalkan otomatis booking belum dibayar yang melewati tanggal pakai dan lepaskan unit fisik terkait');
+

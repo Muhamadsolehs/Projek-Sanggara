@@ -8,9 +8,13 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Booking;
 use App\Models\PembayaranTransaksi;
 use App\Models\User;
+use App\Services\TransaksiBookingService;
 
 class DataNotaController extends Controller
 {
+    public function __construct(private readonly TransaksiBookingService $transaksiService)
+    {
+    }
     /**
      * Mengevaluasi alur pembayaran DP & Pelunasan pada 1 transaksi booking.
      */
@@ -305,77 +309,88 @@ class DataNotaController extends Controller
         $request->validate([
             'id_booking' => 'required|integer',
             'metode_bayar' => 'required|string|in:TUNAI,BANK,QRIS',
-            'uang_diterima' => 'nullable|numeric',
+            'uang_diterima' => 'nullable|numeric|min:0',
+            'verifikasi_manual' => 'nullable|boolean',
         ]);
 
         try {
             DB::beginTransaction();
 
-            $booking = Booking::with('pembayaran')->findOrFail($request->id_booking);
+            $booking = Booking::with(['pembayaran', 'pelanggan'])
+                ->where('id_booking', $request->id_booking)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if ($booking->status_pembayaran === 'LUNAS' || $booking->sisa_tagihan <= 0) {
+            if (in_array(strtolower((string)$booking->status_sewa), ['batal', 'dibatalkan'], true) || strtoupper((string)$booking->status_pembayaran) === 'BATAL') {
+                DB::rollBack();
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'Transaksi ini sudah lunas!',
-                ], 400);
-            }
-
-            $sisaBayar = (float)$booking->sisa_tagihan;
-            $metode = strtoupper($request->metode_bayar);
-            $uangDiterima = $request->filled('uang_diterima') ? (float)$request->uang_diterima : $sisaBayar;
-
-            if ($uangDiterima < $sisaBayar && $metode === 'TUNAI') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Uang yang dibayarkan kurang dari total sisa tagihan (Rp ' . number_format($sisaBayar, 0, ',', '.') . ')',
+                    'message' => 'Booking yang telah dibatalkan tidak dapat diproses pembayarannya.',
                 ], 422);
             }
 
-            // Catat metode bayar DP sebelum trigger menimpa metode_bayar_terakhir
+            $sisaBayar = round(max(0, (float)$booking->total_tagihan - (float)$booking->total_bayar), 2);
+            if ($booking->status_pembayaran === 'LUNAS' || $sisaBayar <= 0) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Transaksi ini sudah lunas!',
+                ], 409);
+            }
+
+            $verifikasiManual = $request->has('verifikasi_manual') ? $request->boolean('verifikasi_manual') : null;
+            $paymentCalc = $this->transaksiService->validateAndCalculatePayment(
+                (string)$request->metode_bayar,
+                $sisaBayar,
+                $request->input('uang_diterima'),
+                $verifikasiManual,
+                true
+            );
+            $metode = $paymentCalc['metode'];
+            $uangDiterima = $paymentCalc['uang_diterima'];
+            $kembalian = $paymentCalc['kembalian'];
+
             $existingDp = $booking->pembayaran->firstWhere('jenis_pembayaran', 'DP');
-            $otherPrior = $booking->pembayaran->whereNotIn('jenis_pembayaran', ['PELUNASAN'])->sortBy('id_pembayaran')->first();
-            $dpMethod = $existingDp
-                ? strtoupper($existingDp->metode_bayar)
-                : ($booking->metode_bayar_dp
-                    ? strtoupper($booking->metode_bayar_dp)
-                    : ($otherPrior
-                        ? strtoupper($otherPrior->metode_bayar)
-                        : ($booking->metode_bayar_terakhir
-                            ? strtoupper(trim(preg_replace('/\s*\(DP\).*/i', '', $booking->metode_bayar_terakhir)))
-                            : 'TUNAI')));
+            $otherPrior = $booking->pembayaran->whereNotIn('jenis_pembayaran', ['PELUNASAN', 'DENDA'])->sortBy('id_pembayaran')->first();
+            $dpMethod = null;
+            if ($existingDp || (float)$booking->total_bayar > 0 || strtolower((string)$booking->opsi_pembayaran) === 'dp') {
+                $dpMethod = $existingDp
+                    ? strtoupper($existingDp->metode_bayar)
+                    : ($booking->metode_bayar_dp
+                        ? strtoupper($booking->metode_bayar_dp)
+                        : ($otherPrior
+                            ? strtoupper($otherPrior->metode_bayar)
+                            : ($booking->metode_bayar_terakhir && !str_contains(strtoupper($booking->metode_bayar_terakhir), 'MENUNGGU')
+                                ? strtoupper(trim(preg_replace('/\s*\(DP\).*/i', '', $booking->metode_bayar_terakhir)))
+                                : null)));
+            }
 
             $dpNominalExisting = (float)$booking->total_dp > 0
                 ? (float)$booking->total_dp
                 : ($existingDp ? (float)$existingDp->jumlah_bayar : max(0, (float)$booking->total_tagihan - $sisaBayar));
+            if ($dpNominalExisting > 0 && (float)$booking->total_dp <= 0) {
+                $booking->total_dp = $dpNominalExisting;
+            }
 
-            $kembalian = max(0, $uangDiterima - $sisaBayar);
             $idUser = User::resolveActiveUserId($request);
+            $custLabel = $booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Pelanggan Umum';
 
-            $noBukti = 'PAY-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
-
-            PembayaranTransaksi::create([
-                'no_bukti_bayar' => $noBukti,
-                'id_booking' => $booking->id_booking,
-                'tgl_bayar' => now(),
-                'jenis_pembayaran' => 'PELUNASAN',
-                'jumlah_bayar' => $sisaBayar,
-                'uang_diterima' => $uangDiterima,
-                'kembalian' => $kembalian,
-                'metode_bayar' => $metode,
-                'id_user' => $idUser,
-                'keterangan' => 'Pelunasan sewa via ' . $metode,
-            ]);
-
-            // Refresh setelah trigger MySQL selesai, lalu simpan kedua metode pembayaran DP & Pelunasan
-            $booking->refresh();
-            $booking->opsi_pembayaran = 'dp';
-            $booking->total_dp = $dpNominalExisting;
-            $booking->metode_bayar_dp = $dpMethod;
-            $booking->metode_bayar_pelunasan = $metode;
-            $booking->metode_bayar_terakhir = "{$dpMethod} (DP) • {$metode} (Pelunasan)";
-            $booking->save();
+            $pembayaran = $this->transaksiService->recordPaymentAndIncome(
+                $booking,
+                'PELUNASAN',
+                $sisaBayar,
+                $uangDiterima,
+                $kembalian,
+                $metode,
+                $idUser,
+                'Pelunasan sewa via ' . $metode . $paymentCalc['verified_manual_note'],
+                "Pelunasan Sewa #{$booking->no_booking} ({$custLabel}) via {$metode}",
+                $dpMethod
+            );
 
             DB::commit();
+
+            $booking->refresh();
 
             return response()->json([
                 'status' => 'success',
@@ -386,12 +401,21 @@ class DataNotaController extends Controller
                     'status_pembayaran' => $booking->status_pembayaran,
                     'total_bayar' => (float)$booking->total_bayar,
                     'sisa_tagihan' => (float)$booking->sisa_tagihan,
-                    'metode_bayar_dp' => $dpMethod,
+                    'metode_bayar_dp' => $booking->metode_bayar_dp,
                     'metode_bayar_pelunasan' => $metode,
+                    'metode_bayar_terakhir' => $booking->metode_bayar_terakhir,
+                    'uang_diterima' => $uangDiterima,
                     'kembalian' => $kembalian,
-                    'no_bukti_bayar' => $noBukti,
+                    'no_bukti_bayar' => $pembayaran->no_bukti_bayar,
                 ],
             ]);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => 'error',
+                'message' => $de->getMessage(),
+            ], $code);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([

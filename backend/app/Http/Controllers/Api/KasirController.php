@@ -14,13 +14,17 @@ use App\Models\Booking;
 use App\Models\DetailBooking;
 use App\Models\PembayaranTransaksi;
 use App\Models\User;
+use App\Services\TransaksiBookingService;
 use App\Services\WhatsAppService;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class KasirController extends Controller
 {
-    public function __construct(private readonly WhatsAppService $waService)
-    {
+    public function __construct(
+        private readonly WhatsAppService $waService,
+        private readonly TransaksiBookingService $transaksiService
+    ) {
     }
     public static function getCachedCatalogData(?string $kategori = null, ?string $keyword = null, ?string $tglPakai = null, ?string $tglAmbil = null, ?string $tglKembali = null): array
     {
@@ -53,7 +57,7 @@ class KasirController extends Controller
             if ($tglAmbil && $tglKembali) {
                 $bookedUnitIds = DB::table('detail_booking')
                     ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
-                    ->whereIn('booking.status_sewa', ['booking', 'diambil'])
+                    ->whereIn('booking.status_sewa', ['booking', 'diambil', 'dipakai'])
                     ->where('booking.tgl_ambil', '<=', $tglKembali)
                     ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
                     ->whereNotNull('detail_booking.id_unit')
@@ -180,7 +184,8 @@ class KasirController extends Controller
             'items.*.jumlah' => 'required|integer|min:1',
             'opsi_pembayaran' => 'required|string|in:lunas,dp',
             'metode_bayar' => 'required|string|in:TUNAI,BANK,QRIS',
-            'uang_diterima' => 'nullable|numeric',
+            'uang_diterima' => 'nullable|numeric|min:0',
+            'verifikasi_manual' => 'nullable|boolean',
         ]);
 
         try {
@@ -196,72 +201,28 @@ class KasirController extends Controller
             $tglAmbil = (clone $cPakai)->subDay()->toDateString();
             $tglKembali = (clone $cPakai)->addDay()->toDateString();
 
-            // Hitung subtotal produk & validasi ketersediaan unit
+            // Hitung subtotal produk & validasi ketersediaan unit dengan pessimistic lock (diurutkan deterministik untuk cegah deadlock)
             $subtotal = 0;
             $itemsData = [];
+            $allocatedUnitIds = [];
 
-            foreach ($request->items as $item) {
-                $produk = Produk::with('units')->findOrFail($item['id_produk']);
+            $sortedItems = collect($request->items)
+                ->sortBy(fn ($item) => sprintf('%010d-%010d', (int)$item['id_produk'], (int)($item['id_unit'] ?? 0)))
+                ->values();
 
-                // 1. Jika kasir memilih unit spesifik (misal Unit 1 atau Unit 2):
-                $unit = null;
-                if (!empty($item['id_unit'])) {
-                    $unit = UnitProduk::where('id_produk', $produk->id_produk)
-                        ->where('id_unit', $item['id_unit'])
-                        ->first();
+            foreach ($sortedItems as $item) {
+                $requestedUnitId = !empty($item['id_unit']) ? (int)$item['id_unit'] : null;
+                $allocation = $this->transaksiService->allocateAndLockUnit(
+                    (int)$item['id_produk'],
+                    $requestedUnitId,
+                    $tglAmbil,
+                    $tglKembali,
+                    $allocatedUnitIds
+                );
 
-                    if (!$unit) {
-                        throw new \Exception("Unit yang dipilih untuk item '{$produk->nama_produk}' tidak ditemukan.");
-                    }
-
-                    if (in_array(strtolower($unit->status), ['rusak', 'hilang', 'perawatan'])) {
-                        throw new \Exception("Unit '{$unit->nama_unit}' ({$produk->nama_produk}) sedang dalam kondisi '{$unit->status}' dan tidak dapat disewa.");
-                    }
-
-                    // CEK APAKAH UNIT INI BENTROK PADA TANGGAL INI DENGAN BOOKING LAIN:
-                    $bentrokBooking = DB::table('detail_booking')
-                        ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
-                        ->where('detail_booking.id_unit', $unit->id_unit)
-                        ->whereIn('booking.status_sewa', ['booking', 'diambil'])
-                        ->where('booking.tgl_ambil', '<=', $tglKembali)
-                        ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
-                        ->select('booking.no_booking', 'booking.tgl_ambil', 'booking.tgl_kembali_rencana')
-                        ->first();
-
-                    if ($bentrokBooking) {
-                        $tAmbilFmt = date('d/m/Y', strtotime($bentrokBooking->tgl_ambil));
-                        $tKembaliFmt = date('d/m/Y', strtotime($bentrokBooking->tgl_kembali_rencana));
-                        throw new \Exception("Unit '{$unit->nama_unit}' pada '{$produk->nama_produk}' sudah dibooking pada jadwal #{$bentrokBooking->no_booking} ({$tAmbilFmt} s/d {$tKembaliFmt}). Anda tetap bisa memilih unit lain dari produk ini atau busana berbeda.");
-                    }
-                } else {
-                    // 2. Jika kasir tidak memilih unit spesifik, cari unit yang bebas di rentang tanggal ini:
-                    $bookedUnits = DB::table('detail_booking')
-                        ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
-                        ->whereIn('booking.status_sewa', ['booking', 'diambil'])
-                        ->where('booking.tgl_ambil', '<=', $tglKembali)
-                        ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
-                        ->where('detail_booking.id_produk', $produk->id_produk)
-                        ->whereNotNull('detail_booking.id_unit')
-                        ->pluck('detail_booking.id_unit')
-                        ->toArray();
-
-                    $unit = UnitProduk::where('id_produk', $produk->id_produk)
-                        ->whereNotIn('status', ['rusak', 'hilang', 'perawatan'])
-                        ->whereNotIn('id_unit', $bookedUnits)
-                        ->orderBy('nomor_unit')
-                        ->first();
-
-                    if (!$unit) {
-                        throw new \Exception("Semua unit untuk item '{$produk->nama_produk}' sudah dibooking pada rentang tanggal tersebut. Anda dapat memilih busana lain.");
-                    }
-                }
-
-                // Tandai unit disewa jika tanggal sewa mencakup hari ini
-                $today = now()->toDateString();
-                if ($today >= $tglAmbil && $today <= $tglKembali) {
-                    $unit->status = 'disewa';
-                    $unit->save();
-                }
+                $produk = $allocation['produk'];
+                $unit = $allocation['unit'];
+                $allocatedUnitIds[] = (int)$unit->id_unit;
 
                 $itemSubtotal = $produk->harga_sewa;
                 $subtotal += $itemSubtotal;
@@ -274,30 +235,37 @@ class KasirController extends Controller
                 ];
             }
 
-            $totalTagihan = $subtotal;
+            $totalTagihan = round((float)$subtotal, 2);
             $opsi = strtolower($request->opsi_pembayaran);
             $totalDp = round($totalTagihan * 0.25, 2);
 
             if ($opsi === 'lunas') {
                 $jumlahBayarSekarang = $totalTagihan;
-                $sisaTagihan = 0;
                 $statusPembayaran = 'LUNAS';
                 $jenisPembayaran = 'LUNAS_LANGSUNG';
             } else {
                 $jumlahBayarSekarang = $totalDp;
-                $sisaTagihan = $totalTagihan - $totalDp;
                 $statusPembayaran = 'DP';
                 $jenisPembayaran = 'DP';
             }
 
-            $metode = strtoupper($request->metode_bayar);
-            $uangDiterima = $request->filled('uang_diterima') ? (float)$request->uang_diterima : $jumlahBayarSekarang;
-            $kembalian = max(0, $uangDiterima - $jumlahBayarSekarang);
+            // Validasi metode bayar & nominal (TUNAI, BANK, QRIS statis) sebelum mencatat booking
+            $verifikasiManual = $request->has('verifikasi_manual') ? $request->boolean('verifikasi_manual') : null;
+            $paymentCalc = $this->transaksiService->validateAndCalculatePayment(
+                (string)$request->metode_bayar,
+                $jumlahBayarSekarang,
+                $request->input('uang_diterima'),
+                $verifikasiManual,
+                true
+            );
+            $metode = $paymentCalc['metode'];
+            $uangDiterima = $paymentCalc['uang_diterima'];
+            $kembalian = $paymentCalc['kembalian'];
 
-            // Generate No Nota & No Booking & Resolve Akun Kasir yang Sedang Login
-            $countToday = Booking::whereDate('tgl_transaksi', now()->toDateString())->count() + 1;
-            $noNota = 'CS/01/' . date('dmy') . '/' . str_pad($countToday, 4, '0', STR_PAD_LEFT);
-            $noBooking = Booking::max('no_booking') + 1;
+            // Generate No Nota unik & No Booking berurutan secara aman di dalam transaksi
+            $numbers = $this->transaksiService->generateNotaAndBookingNumbers('CS/01');
+            $noNota = $numbers['no_nota'];
+            $noBooking = $numbers['no_booking'];
             $activeUserId = User::resolveActiveUserId($request);
             $activeUser = User::find($activeUserId);
 
@@ -343,20 +311,20 @@ class KasirController extends Controller
                 $it['produk']->syncStokFromUnits();
             }
 
-            // Insert pembayaran
-            $noBukti = 'PAY-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            PembayaranTransaksi::create([
-                'no_bukti_bayar' => $noBukti,
-                'id_booking' => $booking->id_booking,
-                'tgl_bayar' => now(),
-                'jenis_pembayaran' => $jenisPembayaran,
-                'jumlah_bayar' => $jumlahBayarSekarang,
-                'uang_diterima' => $uangDiterima,
-                'kembalian' => $kembalian,
-                'metode_bayar' => $metode,
-                'id_user' => $activeUserId,
-                'keterangan' => 'Pembayaran ' . ($opsi === 'lunas' ? 'Lunas' : 'DP 25%') . ' kasir',
-            ]);
+            // Satu sumber pencatatan: PembayaranTransaksi + LaporanPemasukan + pembaruan booking
+            $pelanggan = Pelanggan::find($idPelanggan);
+            $custLabel = $pelanggan ? $pelanggan->nama_pelanggan : 'Pelanggan Umum';
+            $this->transaksiService->recordPaymentAndIncome(
+                $booking,
+                $jenisPembayaran,
+                $jumlahBayarSekarang,
+                $uangDiterima,
+                $kembalian,
+                $metode,
+                $activeUserId,
+                'Pembayaran ' . ($opsi === 'lunas' ? 'Lunas' : 'DP 25%') . ' kasir' . $paymentCalc['verified_manual_note'],
+                "Penerimaan kas Sewa #{$booking->no_booking} ({$custLabel}) via {$metode}"
+            );
 
             // Update total transaksi di pelanggan
             Pelanggan::where('id_pelanggan', $idPelanggan)->increment('total_transaksi');
@@ -403,11 +371,20 @@ class KasirController extends Controller
                     'id_user' => $activeUserId,
                     'kasir' => $activeUser ? $activeUser->nama_lengkap : 'Kasir SBF',
                     'total_tagihan' => $totalTagihan,
-                    'total_bayar' => $jumlahBayarSekarang,
+                    'total_bayar' => (float)$booking->total_bayar,
+                    'sisa_tagihan' => (float)$booking->sisa_tagihan,
+                    'status_pembayaran' => $booking->status_pembayaran,
                     'kembalian' => $kembalian,
                     'wa_notification' => $waNotification,
                 ],
             ]);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => 'error',
+                'message' => $de->getMessage(),
+            ], $code);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -427,7 +404,7 @@ class KasirController extends Controller
             $year = $request->query('year');
 
             $query = Booking::with(['pelanggan', 'details.produk'])
-                ->where('status_sewa', '!=', 'dibatalkan');
+                ->whereNotIn('status_sewa', ['batal', 'dibatalkan']);
 
             if ($year) {
                 $query->where(function ($q) use ($year) {

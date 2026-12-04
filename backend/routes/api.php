@@ -65,6 +65,7 @@ Route::middleware(['staff.role:admin,pemilik,kasir'])->group(function () {
     Route::put('/booking/{id}', [BookingController::class, 'update']);
     Route::post('/booking/{id}', [BookingController::class, 'update']);
     Route::post('/booking/{id}/kembali', [BookingController::class, 'kembalikan']);
+    Route::post('/booking/{id}/batal', [BookingController::class, 'batal']);
     Route::get('/pesanan', [BookingController::class, 'pesanan']);
 
     // Cek Produk, Unit & Kategori (Read-only untuk Kasir)

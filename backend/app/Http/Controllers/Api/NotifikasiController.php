@@ -22,8 +22,7 @@ class NotifikasiController extends Controller
             $tomorrow = (clone $today)->addDay();
 
             $bookings = Booking::with(['pelanggan', 'details.produk', 'details.unit'])
-                ->where('status_sewa', '!=', 'dibatalkan')
-                ->where('status_sewa', '!=', 'selesai')
+                ->whereNotIn('status_sewa', ['batal', 'dibatalkan', 'selesai', 'kembali'])
                 ->get();
 
             $notifications = [];

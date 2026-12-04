@@ -1082,21 +1082,52 @@
       const customerText = selectedOption ? selectedOption.text : "Pelanggan";
       const customerNameOnly = customerText.split('—')[0].split('-')[0].trim();
 
-      const subtotal = cart.reduce((sum, item) => sum + (item.price * (item.qty || 1)), 0);
-      const isDp = paymentOption === 'dp';
-      const dpAmount = isDp ? Math.round(subtotal * 0.25) : subtotal;
-      const sisaBayar = isDp ? (subtotal - dpAmount) : 0;
-      const cashReceivedInput = document.getElementById('cashReceivedInput');
-      const rawCash = cashReceivedInput ? Number(cashReceivedInput.value.replace(/\D/g, '')) : 0;
-      const cashReceived = rawCash > 0 ? rawCash : dpAmount;
-      const kembalian = Math.max(0, cashReceived - dpAmount);
-
       let activeMethod = 'TUNAI';
       const activeBtn = document.querySelector('.btn-method.active');
       if (activeBtn) {
         const text = activeBtn.innerText.toUpperCase();
         if (text.includes('QRIS')) activeMethod = 'QRIS';
         else if (text.includes('TRANSFER') || text.includes('BANK')) activeMethod = 'BANK';
+      }
+
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * (item.qty || 1)), 0);
+      const isDp = paymentOption === 'dp';
+      const dpAmount = isDp ? Math.round(subtotal * 0.25) : subtotal;
+      const sisaBayar = isDp ? (subtotal - dpAmount) : 0;
+      const cashReceivedInput = document.getElementById('cashReceivedInput');
+      const rawCash = cashReceivedInput ? Number(cashReceivedInput.value.replace(/\D/g, '')) : 0;
+      const cashReceived = (activeMethod === 'TUNAI')
+        ? (rawCash > 0 ? rawCash : dpAmount)
+        : dpAmount;
+      const kembalian = (activeMethod === 'TUNAI') ? Math.max(0, cashReceived - dpAmount) : 0;
+
+      if (activeMethod === 'TUNAI' && cashReceived < dpAmount) {
+        if (btnCheckout) {
+          btnCheckout.disabled = false;
+          btnCheckout.classList.remove('disabled');
+          if (btnCheckoutText) btnCheckoutText.textContent = 'Lanjut';
+        }
+        SanggaraModal.alert(`Uang tunai yang diterima (Rp ${cashReceived.toLocaleString('id-ID')}) kurang dari tagihan (Rp ${dpAmount.toLocaleString('id-ID')}).`, {
+          type: 'warning',
+          title: 'Nominal Kurang'
+        });
+        return;
+      }
+
+      let verifikasiManual = true;
+      if (activeMethod === 'BANK' || activeMethod === 'QRIS') {
+        const confirmedManual = await SanggaraModal.confirm(
+          `Pastikan bukti transfer ${activeMethod === 'QRIS' ? 'QRIS statis' : 'Transfer Bank'} senilai Rp ${dpAmount.toLocaleString('id-ID')} sudah diterima & diverifikasi secara manual oleh Kasir.`,
+          { title: `Verifikasi Manual ${activeMethod}`, confirmText: 'Ya, Sudah Diverifikasi', cancelText: 'Batal' }
+        );
+        if (!confirmedManual) {
+          if (btnCheckout) {
+            btnCheckout.disabled = false;
+            btnCheckout.classList.remove('disabled');
+            if (btnCheckoutText) btnCheckoutText.textContent = 'Lanjut';
+          }
+          return;
+        }
       }
 
       // Aturan Sewa: Baju dipakai maksimal 1 hari (Hari-H).
@@ -1161,6 +1192,7 @@
           opsi_pembayaran: paymentOption,
           metode_bayar: activeMethod,
           uang_diterima: cashReceived,
+          verifikasi_manual: verifikasiManual,
           items: cart.map(item => ({ 
             id_produk: item.id, 
             id_unit: item.id_unit || null,

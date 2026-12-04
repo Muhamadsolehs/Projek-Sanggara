@@ -11,6 +11,7 @@ use App\Models\UnitProduk;
 use App\Models\User;
 use App\Models\WaNotificationLog;
 use App\Models\WaVerification;
+use App\Services\TransaksiBookingService;
 use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -19,8 +20,10 @@ use Illuminate\Support\Facades\Hash;
 
 class PublicBookingController extends Controller
 {
-    public function __construct(private readonly WhatsAppService $waService)
-    {
+    public function __construct(
+        private readonly WhatsAppService $waService,
+        private readonly TransaksiBookingService $transaksiService
+    ) {
     }
 
     /**
@@ -682,6 +685,7 @@ class PublicBookingController extends Controller
 
         $validated = $request->validate([
             'id_produk' => 'required|integer|exists:produk,id_produk',
+            'id_unit' => 'nullable|integer|exists:unit_produk,id_unit',
             'tgl_pakai' => 'required|date|after_or_equal:today',
             'opsi_pembayaran' => 'required|string|in:dp,lunas',
             'wa_notif_enabled' => 'nullable|boolean',
@@ -701,41 +705,24 @@ class PublicBookingController extends Controller
             $tglAmbil = (clone $cPakai)->subDay()->toDateString();
             $tglKembali = (clone $cPakai)->addDay()->toDateString();
 
-            $produk = Produk::findOrFail($validated['id_produk']);
-
-            // Cari unit yang tidak bentrok pada rentang tanggal [tgl_ambil .. tgl_kembali]
-            $bookedUnitIds = DB::table('detail_booking')
-                ->join('booking', 'detail_booking.id_booking', '=', 'booking.id_booking')
-                ->whereIn('booking.status_sewa', ['booking', 'diambil'])
-                ->where('booking.tgl_ambil', '<=', $tglKembali)
-                ->where('booking.tgl_kembali_rencana', '>=', $tglAmbil)
-                ->where('detail_booking.id_produk', $produk->id_produk)
-                ->whereNotNull('detail_booking.id_unit')
-                ->pluck('detail_booking.id_unit')
-                ->toArray();
-
-            $unit = UnitProduk::where('id_produk', $produk->id_produk)
-                ->whereNotIn('status', ['rusak', 'hilang', 'perawatan'])
-                ->whereNotIn('id_unit', $bookedUnitIds)
-                ->orderBy('nomor_unit')
-                ->first();
-
-            if (!$unit) {
-                DB::rollBack();
-                return response()->json([
-                    'status' => 'unavailable',
-                    'message' => "Semua unit untuk '{$produk->nama_produk}' sudah dibooking pada tanggal tersebut. Silakan pilih tanggal pemakaian atau busana lain.",
-                ], 409);
-            }
+            $requestedUnitId = !empty($validated['id_unit']) ? (int)$validated['id_unit'] : null;
+            $allocation = $this->transaksiService->allocateAndLockUnit(
+                (int)$validated['id_produk'],
+                $requestedUnitId,
+                $tglAmbil,
+                $tglKembali
+            );
+            $produk = $allocation['produk'];
+            $unit = $allocation['unit'];
 
             $totalTagihan = (float)$produk->harga_sewa;
             $opsi = strtolower($validated['opsi_pembayaran']);
             $totalDp = round($totalTagihan * 0.25, 2);
             $estimasiBayar = $opsi === 'lunas' ? $totalTagihan : $totalDp;
 
-            $countToday = Booking::whereDate('tgl_transaksi', now()->toDateString())->count() + 1;
-            $noNota = 'OL/01/' . date('dmy') . '/' . str_pad((string)$countToday, 4, '0', STR_PAD_LEFT);
-            $noBooking = (Booking::max('no_booking') ?? 0) + 1;
+            $numbers = $this->transaksiService->generateNotaAndBookingNumbers('OL/01');
+            $noNota = $numbers['no_nota'];
+            $noBooking = $numbers['no_booking'];
             $systemUserId = User::orderBy('id_user')->value('id_user') ?? 1;
 
             $catatanText = trim((string)($validated['catatan'] ?? ''));
@@ -778,15 +765,8 @@ class PublicBookingController extends Controller
                 'kondisi_ambil' => $unit->kondisi ?: 'Baik',
             ]);
 
-            // Trigger trg_after_insert_detail_booking menandai unit disewa;
-            // jika tanggal ambil di masa depan, kembalikan status fisik hari ini menjadi 'tersedia'
-            // sementara bentrok tanggal tetap terkunci oleh detail_booking.
-            $today = now()->toDateString();
-            if ($today < $tglAmbil) {
-                $unit->status = 'tersedia';
-                $unit->save();
-            }
-            $produk->syncStokFromUnits();
+            // Sinkronkan status operasional unit hari ini & stok produk dari unit_produk
+            $this->transaksiService->syncUnitsForBooking($booking, false);
 
             $pelanggan->increment('total_transaksi');
 
@@ -840,6 +820,13 @@ class PublicBookingController extends Controller
                     'admin_wa_link' => $adminWaLink,
                 ],
             ], 201);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => $code === 409 ? 'unavailable' : 'error',
+                'message' => $de->getMessage(),
+            ], $code);
         } catch (\Throwable $e) {
             DB::rollBack();
             return response()->json([

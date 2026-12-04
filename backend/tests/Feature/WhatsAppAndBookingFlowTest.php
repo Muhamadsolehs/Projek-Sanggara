@@ -695,6 +695,19 @@ class WhatsAppAndBookingFlowTest extends TestCase
             $table->string('keterangan')->nullable();
         });
 
+        Schema::create('laporan_pemasukan', function (Blueprint $table) {
+            $table->increments('id_pemasukan');
+            $table->string('no_transaksi');
+            $table->unsignedInteger('id_booking')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->string('kategori_pemasukan')->nullable();
+            $table->decimal('nominal', 12, 2)->default(0);
+            $table->string('metode_pembayaran')->nullable();
+            $table->unsignedInteger('id_user')->nullable();
+            $table->text('keterangan')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('wa_verifications', function (Blueprint $table) {
             $table->id();
             $table->string('no_wa', 25)->index();

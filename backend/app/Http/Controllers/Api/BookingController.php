@@ -13,9 +13,13 @@ use App\Models\UnitProduk;
 use App\Models\PembayaranTransaksi;
 use App\Models\LaporanPemasukan;
 use App\Models\User;
+use App\Services\TransaksiBookingService;
 
 class BookingController extends Controller
 {
+    public function __construct(private readonly TransaksiBookingService $transaksiService)
+    {
+    }
     /**
      * Mengambil daftar data booking untuk tabel di pages/booking-tabel.html
      */
@@ -52,12 +56,12 @@ class BookingController extends Controller
 
             $data = $bookings->map(function ($b, $index) use ($today) {
                 $tglKembali = $b->tgl_kembali_rencana ? \Carbon\Carbon::parse($b->tgl_kembali_rencana)->startOfDay() : null;
-                $isReturned = in_array(strtolower($b->status_sewa), ['selesai', 'kembali']);
+                $isReturnedOrCancelled = in_array(strtolower($b->status_sewa), ['selesai', 'kembali', 'batal', 'dibatalkan']);
 
-                // Aturan Denda: jika lebih dari tgl kembali rencana dan status belum dikembalikan, denda otomatis 20% dari nominal bayar barang
+                // Aturan Denda: jika lebih dari tgl kembali rencana dan status belum dikembalikan/batal, denda otomatis 20% dari nominal bayar barang
                 $isOverdue = false;
                 $daysOverdue = 0;
-                if ($tglKembali && !$isReturned && $today->gt($tglKembali)) {
+                if ($tglKembali && !$isReturnedOrCancelled && $today->gt($tglKembali)) {
                     $isOverdue = true;
                     $daysOverdue = $today->diffInDays($tglKembali);
                 }
@@ -220,11 +224,11 @@ class BookingController extends Controller
             // Periksa keterlambatan pengembalian (otomatis denda 20% jika telat & belum dikembalikan)
             $today = now()->startOfDay();
             $tglKembali = $booking->tgl_kembali_rencana ? \Carbon\Carbon::parse($booking->tgl_kembali_rencana)->startOfDay() : null;
-            $isReturned = in_array(strtolower($booking->status_sewa), ['selesai', 'kembali']);
+            $isReturnedOrCancelled = in_array(strtolower($booking->status_sewa), ['selesai', 'kembali', 'batal', 'dibatalkan']);
 
             $isOverdue = false;
             $daysOverdue = 0;
-            if ($tglKembali && !$isReturned && $today->gt($tglKembali)) {
+            if ($tglKembali && !$isReturnedOrCancelled && $today->gt($tglKembali)) {
                 $isOverdue = true;
                 $daysOverdue = $today->diffInDays($tglKembali);
             }
@@ -257,21 +261,36 @@ class BookingController extends Controller
     public function update(Request $request, $id)
     {
         try {
-            $booking = Booking::with('details.unit', 'details.produk')->findOrFail($id);
+            DB::beginTransaction();
+
+            $booking = Booking::with('details.unit', 'details.produk')
+                ->where('id_booking', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             $validated = $request->validate([
                 'tgl_ambil' => 'sometimes|required|date',
                 'tgl_pakai' => 'sometimes|required|date',
                 'tgl_kembali_rencana' => 'sometimes|required|date',
                 'tgl_kembali_aktual' => 'nullable|date',
-                'status_sewa' => 'sometimes|required|string|in:booking,diambil,selesai,kembali,batal',
-                'status_pembayaran' => 'sometimes|required|string|in:LUNAS,DP,BELUM LUNAS',
+                'status_sewa' => 'sometimes|required|string|in:booking,diambil,dipakai,dikembalikan,selesai,kembali,batal,dibatalkan',
+                'status_pembayaran' => 'sometimes|required|string|in:LUNAS,DP,BELUM LUNAS,BATAL',
                 'denda_keterlambatan' => 'nullable|numeric|min:0',
                 'denda_kerusakan' => 'nullable|numeric|min:0',
                 'denda_kehilangan' => 'nullable|numeric|min:0',
                 'keterangan_denda' => 'nullable|string',
                 'catatan' => 'nullable|string',
             ]);
+
+            if (isset($validated['status_sewa']) && in_array(strtolower($validated['status_sewa']), ['batal', 'dibatalkan'], true)) {
+                $cancelled = $this->transaksiService->cancelBooking($booking, $validated['catatan'] ?? null);
+                DB::commit();
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Booking berhasil dibatalkan tanpa merusak histori keuangan.',
+                    'data' => $cancelled,
+                ]);
+            }
 
             // Aturan Sewa: Baju dipakai maksimal 1 hari.
             // Ambil (Pickup) = H-1, Pakai = Hari-H, Kembali (Pickin) = H+1
@@ -286,37 +305,55 @@ class BookingController extends Controller
                 $validated['durasi_sewa_hari'] = 1;
             }
 
-            // Jika status berubah menjadi selesai/kembali
-            if (isset($validated['status_sewa']) && in_array(strtolower($validated['status_sewa']), ['selesai', 'kembali'])) {
+            $oldStatus = strtolower((string)$booking->status_sewa);
+            $oldTglAmbil = $booking->tgl_ambil instanceof \Carbon\Carbon
+                ? $booking->tgl_ambil->toDateString()
+                : substr((string)$booking->tgl_ambil, 0, 10);
+            $oldTglKembali = $booking->tgl_kembali_rencana instanceof \Carbon\Carbon
+                ? $booking->tgl_kembali_rencana->toDateString()
+                : substr((string)$booking->tgl_kembali_rencana, 0, 10);
+
+            $targetTglAmbil = isset($validated['tgl_ambil'])
+                ? \Carbon\Carbon::parse($validated['tgl_ambil'])->toDateString()
+                : $oldTglAmbil;
+            $targetTglKembali = isset($validated['tgl_kembali_rencana'])
+                ? \Carbon\Carbon::parse($validated['tgl_kembali_rencana'])->toDateString()
+                : $oldTglKembali;
+
+            if ($targetTglAmbil > $targetTglKembali) {
+                throw new \DomainException('Tanggal ambil tidak boleh lebih besar dari tanggal kembali rencana.', 422);
+            }
+
+            $nextStatus = isset($validated['status_sewa']) ? strtolower($validated['status_sewa']) : $oldStatus;
+            $datesChanged = ($targetTglAmbil !== $oldTglAmbil) || ($targetTglKembali !== $oldTglKembali);
+            $becomingActive = !in_array($oldStatus, TransaksiBookingService::ACTIVE_RENTAL_STATUSES, true)
+                && in_array($nextStatus, TransaksiBookingService::ACTIVE_RENTAL_STATUSES, true);
+
+            // Jika booking aktif dan tanggal berubah, atau dibuka kembali dari selesai ke aktif: kunci unit & cek bentrok
+            if (in_array($nextStatus, TransaksiBookingService::ACTIVE_RENTAL_STATUSES, true) && ($datesChanged || $becomingActive)) {
+                $this->transaksiService->verifyUnitsAvailableForBookingDates($booking, $targetTglAmbil, $targetTglKembali);
+            }
+
+            $markCompleted = isset($validated['status_sewa']) && in_array($nextStatus, ['selesai', 'kembali'], true);
+            $reopenFromCompleted = isset($validated['status_sewa'])
+                && in_array($oldStatus, ['selesai', 'kembali'], true)
+                && !in_array($nextStatus, ['selesai', 'kembali'], true);
+
+            if ($markCompleted) {
                 if (empty($validated['tgl_kembali_aktual']) && empty($booking->tgl_kembali_aktual)) {
                     $validated['tgl_kembali_aktual'] = now()->toDateString();
                 }
 
-                // Jika sebelumnya belum selesai, kembalikan unit menjadi tersedia & sinkronkan stok produk
-                if (!in_array(strtolower($booking->status_sewa), ['selesai', 'kembali'])) {
+                if (!in_array($oldStatus, ['selesai', 'kembali'], true)) {
                     foreach ($booking->details as $detail) {
                         if ($detail->unit) {
-                            $detail->unit->status = 'tersedia';
                             $detail->unit->kondisi = 'Baik';
                             $detail->unit->save();
                         }
-                        if ($detail->produk) {
-                            $detail->produk->syncStokFromUnits();
-                        }
                     }
                 }
-            } elseif (isset($validated['status_sewa']) && in_array(strtolower($booking->status_sewa), ['selesai', 'kembali']) && !in_array(strtolower($validated['status_sewa']), ['selesai', 'kembali'])) {
-                // Jika status dibatalkan dari selesai kembali ke booking/diambil
+            } elseif ($reopenFromCompleted) {
                 $validated['tgl_kembali_aktual'] = null;
-                foreach ($booking->details as $detail) {
-                    if ($detail->unit) {
-                        $detail->unit->status = 'disewa';
-                        $detail->unit->save();
-                    }
-                    if ($detail->produk) {
-                        $detail->produk->syncStokFromUnits();
-                    }
-                }
             }
 
             // Denda otomatis 20% dari nominal bayar barang jika lewat tanggal kembali & belum selesai
@@ -346,15 +383,70 @@ class BookingController extends Controller
 
             $booking->update($validated);
 
+            // Sinkronkan status fisik unit & stok produk secara aman (mempertahankan status 'disewa' jika ada booking aktif lain hari ini)
+            if ($markCompleted) {
+                $this->transaksiService->releaseUnitsForBooking($booking);
+            } elseif ($datesChanged || $reopenFromCompleted) {
+                $this->transaksiService->syncUnitsForBooking($booking, false);
+            }
+
+            DB::commit();
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Data booking berhasil diperbarui',
                 'data' => $booking->fresh(['pelanggan', 'details.produk', 'details.unit'])
             ]);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => 'error',
+                'message' => $de->getMessage()
+            ], $code);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal memperbarui booking: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Membatalkan 1 booking secara resmi sesuai aturan bisnis & menjaga histori keuangan.
+     */
+    public function batal(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'alasan' => 'nullable|string|max:300',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $booking = Booking::where('id_booking', $id)->lockForUpdate()->firstOrFail();
+            $cancelled = $this->transaksiService->cancelBooking($booking, $validated['alasan'] ?? null);
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => "Booking #{$booking->no_booking} berhasil dibatalkan.",
+                'data' => $cancelled,
+            ]);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => 'error',
+                'message' => $de->getMessage(),
+            ], $code);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal membatalkan booking: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -367,7 +459,26 @@ class BookingController extends Controller
         try {
             DB::beginTransaction();
 
-            $booking = Booking::with(['details.unit', 'details.produk', 'pelanggan'])->findOrFail($id);
+            $booking = Booking::with(['details.unit', 'details.produk', 'pelanggan'])
+                ->where('id_booking', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $currentStatus = strtolower((string)$booking->status_sewa);
+            if (in_array($currentStatus, ['selesai', 'kembali'], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pengembalian barang untuk booking ini sudah diproses sebelumnya.',
+                ], 409);
+            }
+            if (in_array($currentStatus, ['batal', 'dibatalkan'], true)) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Booking yang sudah dibatalkan tidak dapat diproses pengembaliannya.',
+                ], 422);
+            }
 
             $validated = $request->validate([
                 'tgl_kembali_aktual' => 'nullable|date',
@@ -381,7 +492,8 @@ class BookingController extends Controller
                 'units.*.kondisi_kembali' => 'nullable|string',
                 'bayar_denda' => 'nullable|boolean',
                 'metode_bayar_denda' => 'nullable|string|in:TUNAI,BANK,QRIS',
-                'uang_diterima_denda' => 'nullable|numeric',
+                'uang_diterima_denda' => 'nullable|numeric|min:0',
+                'verifikasi_manual' => 'nullable|boolean',
                 'catatan' => 'nullable|string',
             ]);
 
@@ -391,15 +503,30 @@ class BookingController extends Controller
             $nominalBarang = (float)($booking->subtotal_produk ?: $booking->total_tagihan);
 
             // Denda keterlambatan 20% otomatis jika telat dan tidak diinput manual
-            $dendaTelat = isset($validated['denda_keterlambatan']) 
-                ? (float)$validated['denda_keterlambatan'] 
+            $dendaTelat = isset($validated['denda_keterlambatan'])
+                ? (float)$validated['denda_keterlambatan']
                 : ($isOverdue ? round($nominalBarang * 0.20) : 0);
 
             $dendaRusak = isset($validated['denda_kerusakan']) ? (float)$validated['denda_kerusakan'] : 0;
             $dendaHilang = isset($validated['denda_kehilangan']) ? (float)$validated['denda_kehilangan'] : 0;
             $keteranganDenda = $validated['keterangan_denda'] ?? null;
+            $totalDenda = round($dendaTelat + $dendaRusak + $dendaHilang, 2);
 
-            // Update kondisi dan status setiap unit produk
+            // Validasi pembayaran denda sebelum memutasi status unit & booking
+            $shouldPayDenda = $totalDenda > 0 && (!empty($validated['bayar_denda']) || $request->filled('uang_diterima_denda'));
+            $dendaPaymentCalc = null;
+            if ($shouldPayDenda) {
+                $verifikasiManual = $request->has('verifikasi_manual') ? $request->boolean('verifikasi_manual') : null;
+                $dendaPaymentCalc = $this->transaksiService->validateAndCalculatePayment(
+                    (string)($validated['metode_bayar_denda'] ?? 'TUNAI'),
+                    $totalDenda,
+                    $request->input('uang_diterima_denda'),
+                    $verifikasiManual,
+                    true
+                );
+            }
+
+            // Update kondisi dan status unit rusak/hilang terlebih dahulu; unit Baik disinkronkan setelah booking disimpan
             $submittedUnits = collect($request->input('units', []))->keyBy('id_detail');
 
             foreach ($booking->details as $detail) {
@@ -421,20 +548,10 @@ class BookingController extends Controller
                         $unit->status = 'rusak';
                     } elseif ($kLower === 'hilang') {
                         $unit->status = 'hilang';
-                    } else {
-                        // Kondisi Baik -> kembali tersedia
-                        $unit->status = 'tersedia';
                     }
                     $unit->save();
                 }
-
-                // Sinkronkan stok produk dari unit_produk
-                if ($detail->produk) {
-                    $detail->produk->syncStokFromUnits();
-                }
             }
-
-            $totalDenda = $dendaTelat + $dendaRusak + $dendaHilang;
 
             // Update booking
             $booking->status_sewa = 'selesai';
@@ -448,39 +565,29 @@ class BookingController extends Controller
             }
             $booking->save();
 
-            // Catat pembayaran denda jika ada denda dan dibayar
+            // Lepaskan unit kondisi Baik hanya jika tidak ada booking aktif lain yang tumpang tindih hari ini, lalu sinkronkan stok
+            $this->transaksiService->releaseUnitsForBooking($booking);
+
+            // Catat pembayaran denda & buku kas pemasukan melalui satu sumber tunggal (tanpa duplikasi)
             $pembayaranDenda = null;
-            if ($totalDenda > 0 && (!empty($validated['bayar_denda']) || !empty($validated['uang_diterima_denda']))) {
-                $metode = strtoupper($validated['metode_bayar_denda'] ?? 'TUNAI');
-                $uangDiterima = isset($validated['uang_diterima_denda']) ? (float)$validated['uang_diterima_denda'] : $totalDenda;
-                $kembalian = max(0, $uangDiterima - $totalDenda);
-
-                $noBukti = 'PAY-DND-' . date('ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            if ($shouldPayDenda && $dendaPaymentCalc !== null) {
                 $activeUserId = User::resolveActiveUserId($request);
-                $pembayaranDenda = PembayaranTransaksi::create([
-                    'no_bukti_bayar' => $noBukti,
-                    'id_booking' => $booking->id_booking,
-                    'tgl_bayar' => now(),
-                    'jenis_pembayaran' => 'DENDA',
-                    'jumlah_bayar' => $totalDenda,
-                    'uang_diterima' => $uangDiterima,
-                    'kembalian' => $kembalian,
-                    'metode_bayar' => $metode,
-                    'id_user' => $activeUserId,
-                    'keterangan' => 'Pembayaran Denda Pengembalian Barang: ' . ($keteranganDenda ?: 'Denda pengembalian'),
-                ]);
+                $custName = $booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Umum';
+                $ketDendaKas = "Denda Sewa #{$booking->no_booking} ({$custName}): Telat Rp" . number_format($dendaTelat, 0, ',', '.')
+                    . ", Rusak Rp" . number_format($dendaRusak, 0, ',', '.')
+                    . ", Hilang Rp" . number_format($dendaHilang, 0, ',', '.');
 
-                // Catat ke Laporan Pemasukan
-                LaporanPemasukan::create([
-                    'no_transaksi' => 'DND-' . date('ymd') . '-' . str_pad($booking->no_booking, 4, '0', STR_PAD_LEFT),
-                    'id_booking' => $booking->id_booking,
-                    'tanggal' => now()->toDateString(),
-                    'kategori_pemasukan' => 'Denda',
-                    'nominal' => $totalDenda,
-                    'metode_pembayaran' => $metode,
-                    'id_user' => $activeUserId,
-                    'keterangan' => "Denda Sewa #{$booking->no_booking} (" . ($booking->pelanggan ? $booking->pelanggan->nama_pelanggan : 'Umum') . "): Telat Rp" . number_format($dendaTelat, 0, ',', '.') . ", Rusak Rp" . number_format($dendaRusak, 0, ',', '.') . ", Hilang Rp" . number_format($dendaHilang, 0, ',', '.'),
-                ]);
+                $pembayaranDenda = $this->transaksiService->recordPaymentAndIncome(
+                    $booking,
+                    'DENDA',
+                    $totalDenda,
+                    $dendaPaymentCalc['uang_diterima'],
+                    $dendaPaymentCalc['kembalian'],
+                    $dendaPaymentCalc['metode'],
+                    $activeUserId,
+                    'Pembayaran Denda Pengembalian Barang: ' . ($keteranganDenda ?: 'Denda pengembalian') . $dendaPaymentCalc['verified_manual_note'],
+                    $ketDendaKas
+                );
             }
 
             DB::commit();
@@ -499,6 +606,13 @@ class BookingController extends Controller
                     'pembayaran_denda' => $pembayaranDenda,
                 ]
             ]);
+        } catch (\DomainException $de) {
+            DB::rollBack();
+            $code = ($de->getCode() >= 400 && $de->getCode() < 500) ? $de->getCode() : 422;
+            return response()->json([
+                'status' => 'error',
+                'message' => $de->getMessage()
+            ], $code);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -509,21 +623,38 @@ class BookingController extends Controller
     }
 
     /**
-     * Menghapus 1 booking
+     * Menghapus 1 booking (hanya jika belum memiliki histori pembayaran/kas; selain itu gunakan pembatalan).
      */
     public function destroy($id)
     {
         try {
-            $booking = Booking::findOrFail($id);
+            DB::beginTransaction();
+
+            $booking = Booking::with(['details.unit', 'details.produk'])
+                ->where('id_booking', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($booking->pembayaran()->exists() || $booking->pemasukan()->exists()) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Booking yang sudah memiliki histori pembayaran atau pemasukan tidak boleh dihapus permanen agar histori keuangan tetap utuh. Gunakan pembatalan booking.',
+                ], 422);
+            }
+
+            $this->transaksiService->releaseUnitsForBooking($booking);
             $booking->details()->delete();
-            $booking->pembayaran()->delete();
             $booking->delete();
+
+            DB::commit();
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Data booking berhasil dihapus',
             ]);
         } catch (\Exception $e) {
+            DB::rollBack();
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal menghapus booking: ' . $e->getMessage(),
