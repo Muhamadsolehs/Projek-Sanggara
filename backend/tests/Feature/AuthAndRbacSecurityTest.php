@@ -237,6 +237,14 @@ class AuthAndRbacSecurityTest extends TestCase
             'password' => 'WrongPassFinal',
         ])->assertStatus(429);
 
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
+            ->post('/login', [
+                'login' => $this->admin->email,
+                'password' => 'AdminPass!2026',
+            ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($this->admin);
+        $this->get('/logout')->assertRedirect('/');
+
         // OTP request rate limiter also triggers 429 after 5 attempts
         config(['services.whatsapp.mock_mode' => true]);
         for ($i = 0; $i < 5; $i++) {
@@ -250,6 +258,14 @@ class AuthAndRbacSecurityTest extends TestCase
             'mode' => 'login',
             'no_wa' => '081299990001',
         ])->assertStatus(429);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.11'])
+            ->postJson('/api/public/customer/request-otp', [
+                'mode' => 'register',
+                'no_wa' => '081299990002',
+                'nama_pelanggan' => 'OTP Different IP',
+            ])->assertOk()
+            ->assertJsonPath('status', 'success');
     }
 
     public function test_tahap2_authentication_hardening_covers_all_mandatory_login_cases(): void

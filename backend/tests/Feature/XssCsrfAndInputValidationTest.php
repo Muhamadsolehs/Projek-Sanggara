@@ -91,7 +91,7 @@ class XssCsrfAndInputValidationTest extends TestCase
 
         $this->getJson("/api/booking/{$bookingId}")
             ->assertStatus(200)
-            ->assertJsonPath('data.catatan', "[Booking Online WA Terverifikasi] {$xssCatatan} [Updated]");
+            ->assertJsonPath('data.catatan', "{$xssCatatan} [Updated]");
 
         // Cek halaman Landing (SSR @json aman mem-escape '<' / '>' menjadi \u003C / \u003E atau entitas aman)
         $landingHtml = $this->get('/')->assertStatus(200)->getContent();
@@ -196,9 +196,15 @@ class XssCsrfAndInputValidationTest extends TestCase
                     'opsi_pembayaran' => 'dp',
                 ])->assertStatus(201);
 
-            // 7. Webhook eksternal Meta WhatsApp dikecualikan dari CSRF -> 200
-            $this->postJson('/api/webhook/whatsapp', ['entry' => []])
-                ->assertStatus(200);
+            // 7. Webhook eksternal Meta WhatsApp dikecualikan dari CSRF saat signature valid
+            config(['services.whatsapp.app_secret' => 'test-app-secret']);
+            $payload = ['object' => 'whatsapp_business_account', 'entry' => []];
+            $json = json_encode($payload, JSON_THROW_ON_ERROR);
+            $signature = 'sha256=' . hash_hmac('sha256', $json, 'test-app-secret');
+            $this->call('POST', '/api/webhook/whatsapp', [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_HUB_SIGNATURE_256' => $signature,
+            ], $json)->assertStatus(200);
         } finally {
             $this->app['env'] = $originalEnv;
         }

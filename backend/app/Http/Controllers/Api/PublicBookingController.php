@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class PublicBookingController extends Controller
 {
@@ -1018,10 +1019,11 @@ class PublicBookingController extends Controller
     public function verifyWebhook(Request $request)
     {
         $mode = $request->query('hub_mode');
-        $token = $request->query('hub_verify_token');
+        $token = (string)$request->query('hub_verify_token', '');
         $challenge = $request->query('hub_challenge');
+        $verifyToken = (string)config('services.whatsapp.verify_token', '');
 
-        if ($mode === 'subscribe' && $token && $token === config('services.whatsapp.verify_token')) {
+        if ($mode === 'subscribe' && $token !== '' && $verifyToken !== '' && hash_equals($verifyToken, $token)) {
             return response((string)$challenge, 200)->header('Content-Type', 'text/plain');
         }
 
@@ -1033,16 +1035,15 @@ class PublicBookingController extends Controller
      */
     public function receiveWebhook(Request $request)
     {
-        $appSecret = trim((string)config('services.whatsapp.app_secret', ''));
-        $signature = $request->header('X-Hub-Signature-256');
-        if ($appSecret !== '' && $signature) {
-            $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), $appSecret);
-            if (!hash_equals($expected, $signature)) {
-                return response()->json(['status' => 'invalid_signature'], 403);
-            }
+        $body = $request->json()->all();
+        if (!$this->isValidWebhookPayload($body)) {
+            Log::warning('WhatsApp webhook payload rejected.', [
+                'reason' => 'invalid_payload_structure',
+            ]);
+
+            return response()->json(['status' => 'invalid_payload'], 400);
         }
 
-        $body = $request->all();
         foreach (($body['entry'] ?? []) as $entry) {
             foreach (($entry['changes'] ?? []) as $change) {
                 $val = $change['value'] ?? [];
@@ -1064,7 +1065,7 @@ class PublicBookingController extends Controller
                             $log->save();
                         }
                     }
-                    \Illuminate\Support\Facades\Log::info('Meta WA Webhook Status', [
+                    Log::info('Meta WA Webhook Status', [
                         'wamid' => $wamid,
                         'status' => $statusVal,
                         'error' => $err,
@@ -1073,5 +1074,41 @@ class PublicBookingController extends Controller
             }
         }
         return response()->json(['status' => 'received'], 200);
+    }
+
+    private function isValidWebhookPayload(array $body): bool
+    {
+        if (($body['object'] ?? null) !== 'whatsapp_business_account' || !isset($body['entry']) || !is_array($body['entry'])) {
+            return false;
+        }
+
+        foreach ($body['entry'] as $entry) {
+            if (!is_array($entry) || !isset($entry['changes']) || !is_array($entry['changes'])) {
+                return false;
+            }
+
+            foreach ($entry['changes'] as $change) {
+                if (!is_array($change) || !isset($change['value']) || !is_array($change['value'])) {
+                    return false;
+                }
+
+                $statuses = $change['value']['statuses'] ?? [];
+                if (!is_array($statuses)) {
+                    return false;
+                }
+
+                foreach ($statuses as $status) {
+                    if (
+                        !is_array($status)
+                        || !is_string($status['id'] ?? null)
+                        || !is_string($status['status'] ?? null)
+                    ) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
     }
 }

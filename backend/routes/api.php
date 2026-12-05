@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\KecamatanController;
 use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PublicBookingController;
+use App\Http\Middleware\VerifyWhatsAppWebhookSignature;
 
 /*
 |--------------------------------------------------------------------------
@@ -45,7 +46,8 @@ Route::post('/public/customer/logout', [PublicBookingController::class, 'logoutC
 Route::post('/public/booking', [PublicBookingController::class, 'storeOnlineBooking']);
 
 Route::get('/webhook/whatsapp', [PublicBookingController::class, 'verifyWebhook']);
-Route::post('/webhook/whatsapp', [PublicBookingController::class, 'receiveWebhook']);
+Route::post('/webhook/whatsapp', [PublicBookingController::class, 'receiveWebhook'])
+    ->middleware(VerifyWhatsAppWebhookSignature::class);
 
 // Endpoint Operasional (Kasir, Admin, & Pemilik)
 Route::middleware(['staff.role:admin,pemilik,kasir'])->group(function () {

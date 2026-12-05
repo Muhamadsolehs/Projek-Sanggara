@@ -136,6 +136,11 @@ php artisan serve
 ```
 Backend API akan aktif dan siap menerima request di: **`http://127.0.0.1:8000`**
 
+### Keamanan Login, OTP, dan Webhook WhatsApp
+- Login dibatasi 5 percobaan per menit untuk kombinasi akun dan IP, serta 20 request per menit per IP. OTP memiliki batas per nomor+IP dan batas agregat per IP; kegagalan kode OTP juga dibatasi per kode.
+- Konfigurasikan `WA_APP_SECRET` dengan App Secret Meta di `backend/.env`. Webhook POST memverifikasi `X-Hub-Signature-256` terhadap body mentah; request ditolak jika signature tidak valid atau secret belum dikonfigurasi.
+- Gunakan `WA_MOCK_MODE=true` untuk simulasi pengiriman lokal. Pengujian fitur menggunakan simulasi/fake HTTP dan tidak mengirim pesan sungguhan.
+
 ### 4. Mengakses Aplikasi Web (Frontend)
 Setelah server Laravel aktif, Anda dapat membuka halaman web langsung melalui browser:
 * **Dashboard Utama**: [http://127.0.0.1:8000/pages/dashboard.html](http://127.0.0.1:8000/pages/dashboard.html)

@@ -33,17 +33,18 @@ class AppServiceProvider extends ServiceProvider
         }
 
         RateLimiter::for('login', function (Request $request) {
-            $identifier = mb_strtolower(trim((string)($request->input('login') ?: $request->input('email') ?: 'guest')));
+            $identifier = mb_strtolower(trim((string)($request->input('login') ?: $request->input('email') ?: '')));
+            $identifierKey = $identifier !== '' ? hash('sha256', $identifier) : 'empty';
 
             return [
-                Limit::perMinute(5)->by($request->ip() . '|' . $identifier),
+                Limit::perMinute(5)->by($request->ip() . '|' . $identifierKey),
                 Limit::perMinute(20)->by((string)$request->ip()),
             ];
         });
 
         RateLimiter::for('otp-request', function (Request $request) {
             $normWa = Pelanggan::normalizeWaNumber((string)$request->input('no_wa', ''));
-            $key = $normWa !== '' ? $normWa : 'empty';
+            $key = $normWa !== '' ? hash('sha256', $normWa) : 'empty';
 
             return [
                 Limit::perMinute(5)->by($request->ip() . '|' . $key),
@@ -53,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('otp-verify', function (Request $request) {
             $normWa = Pelanggan::normalizeWaNumber((string)$request->input('no_wa', ''));
-            $key = $normWa !== '' ? $normWa : 'empty';
+            $key = $normWa !== '' ? hash('sha256', $normWa) : 'empty';
 
             return [
                 Limit::perMinute(10)->by($request->ip() . '|' . $key),

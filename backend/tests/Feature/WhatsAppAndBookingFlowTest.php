@@ -31,7 +31,7 @@ class WhatsAppAndBookingFlowTest extends TestCase
             'services.whatsapp.phone_number_id' => '1299682126572677',
             'services.whatsapp.business_account_id' => '1110899838584440',
             'services.whatsapp.access_token' => 'test-meta-token',
-            'services.whatsapp.app_secret' => '',
+            'services.whatsapp.app_secret' => 'test-app-secret',
             'services.whatsapp.verify_token' => 'test-verify-token',
             'services.whatsapp.mock_mode' => false,
             'services.whatsapp.business_phone' => '6287782130481',
@@ -278,6 +278,24 @@ class WhatsAppAndBookingFlowTest extends TestCase
         $this->assertStringContainsString('6287782130481', $res['wa_business_link']);
     }
 
+    public function test_whatsapp_notifications_use_simulation_mode_without_external_requests(): void
+    {
+        config(['services.whatsapp.mock_mode' => true]);
+        Http::fake();
+
+        $result = app(WhatsAppService::class)->sendMessage(
+            '081234560099',
+            'Simulated notification',
+            'info'
+        );
+
+        $this->assertFalse($result['sent']);
+        $this->assertTrue($result['sandbox']);
+        $this->assertSame('sandbox_preview', $result['status_kirim']);
+        $this->assertSame('sandbox', $result['provider']);
+        Http::assertNothingSent();
+    }
+
     public function test_webhook_verification_and_status_failure_updates_log(): void
     {
         $this->get('/api/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=CHALLENGE_OK')
@@ -296,7 +314,8 @@ class WhatsAppAndBookingFlowTest extends TestCase
             'response_raw' => '{"messages":[{"id":"wamid.FAIL_TEST_1"}]}',
         ]);
 
-        $this->postJson('/api/webhook/whatsapp', [
+        $payload = [
+            'object' => 'whatsapp_business_account',
             'entry' => [[
                 'changes' => [[
                     'value' => [
@@ -308,9 +327,45 @@ class WhatsAppAndBookingFlowTest extends TestCase
                     ],
                 ]],
             ]],
-        ])->assertStatus(200)->assertJsonPath('status', 'received');
+        ];
+        $json = json_encode($payload, JSON_THROW_ON_ERROR);
+        $validSignature = 'sha256=' . hash_hmac('sha256', $json, 'test-app-secret');
+
+        config(['services.whatsapp.app_secret' => '']);
+        $this->postWebhookPayload($payload)->assertStatus(503)->assertJsonPath('status', 'webhook_not_configured');
+        config(['services.whatsapp.app_secret' => 'test-app-secret']);
+
+        $this->postWebhookPayload($payload)->assertStatus(403)->assertJsonPath('status', 'invalid_signature');
+        $this->postWebhookPayload($payload, 'sha256=' . str_repeat('0', 64))
+            ->assertStatus(403)
+            ->assertJsonPath('status', 'invalid_signature');
+
+        $this->postWebhookPayload([
+            'object' => 'not_whatsapp',
+            'entry' => [],
+        ], 'sha256=' . hash_hmac(
+            'sha256',
+            json_encode(['object' => 'not_whatsapp', 'entry' => []], JSON_THROW_ON_ERROR),
+            'test-app-secret'
+        ))->assertStatus(400)->assertJsonPath('status', 'invalid_payload');
+        $this->assertSame('sent', $log->fresh()->status_kirim);
+
+        $this->postWebhookPayload($payload, $validSignature)
+            ->assertStatus(200)
+            ->assertJsonPath('status', 'received');
 
         $this->assertSame('failed', $log->fresh()->status_kirim);
+    }
+
+    private function postWebhookPayload(array $payload, ?string $signature = null)
+    {
+        $json = json_encode($payload, JSON_THROW_ON_ERROR);
+        $server = ['CONTENT_TYPE' => 'application/json'];
+        if ($signature !== null) {
+            $server['HTTP_X_HUB_SIGNATURE_256'] = $signature;
+        }
+
+        return $this->call('POST', '/api/webhook/whatsapp', [], [], [], $server, $json);
     }
 
     public function test_online_booking_requires_token_and_prevents_date_overlap(): void
